@@ -1,0 +1,1391 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Birthday Chess Arcade</title>
+<style>
+  :root{
+    --sq-light:#f0d9b5;
+    --sq-dark:#b58863;
+    --bg:#0b0f17;
+    --panel:#111826;
+    --text:#ffffff;
+    --accent:#ffd54a;
+    --good:#5dd16b;
+    --warn:#ff9f40;
+    --bad:#ff5555;
+    --info:#77baff;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, "Helvetica Neue", Arial, "Apple Color Emoji", "Segoe UI Emoji";
+    color:var(--text);
+    background:
+      radial-gradient(1000px 600px at -10% -20%, #1a2030 0%, transparent 70%),
+      radial-gradient(900px 500px at 110% 120%, #1e2435 0%, transparent 70%),
+      linear-gradient(180deg, #0b0f17, var(--bg));
+  }
+  .app{ max-width: 1100px; margin: 24px auto; padding: 16px; }
+  header{
+    background: var(--panel);
+    border: 1px solid #263248;
+    border-radius: 14px;
+    padding: 16px;
+    box-shadow: 0 6px 24px rgba(0,0,0,0.25);
+  }
+  h1{
+    margin: 0 0 8px 0;
+    font-size: clamp(22px, 3.6vw, 32px);
+    letter-spacing: 0.4px;
+  }
+  #nameDisplay.shimmer{
+    background: linear-gradient(90deg, var(--accent), #ffffff, var(--accent));
+    background-size: 200% auto;
+    background-clip: text;
+    -webkit-background-clip: text;
+    color: transparent;
+    -webkit-text-fill-color: transparent;
+    animation: shimmer 1.8s ease-out 1;
+  }
+  @keyframes shimmer{ from{ background-position: 0% 50% } to{ background-position: 100% 50% } }
+  .subtitle{ opacity: .85; margin-bottom: 12px; }
+  .controls{
+    display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:8px 0 6px;
+  }
+  input[type="text"], select{
+    background:#0f1625; color:var(--text); border:1px solid #2b3a58;
+    border-radius:10px; padding:10px 12px; outline:none;
+  }
+  select{ min-width: 180px; display:none; } /* hidden; selection happens via Home -> Cards */
+  input[type="text"]{ min-width: 160px; }
+  button{
+    background: linear-gradient(180deg, #263a5c, #1e2d49);
+    color: var(--text);
+    border: 1px solid #39517c;
+    padding: 10px 12px;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: transform .04s ease, filter .2s;
+  }
+  button:hover{ filter: brightness(1.06) }
+  button:active{ transform: translateY(1px) }
+  button.accent{
+    background: linear-gradient(180deg, #7a5cff, #5c3dff);
+    border-color:#7a5cff;
+  }
+  .controls .spacer{ flex:1 1 auto }
+
+  .status{
+    display:flex; flex-wrap:wrap; gap: 12px; margin-top:10px; font-size: 14px; opacity:0.95;
+  }
+  .status .pill{
+    background:#0f1625; padding:6px 10px; border:1px solid #2b3a58; border-radius: 999px;
+  }
+  .pill.hide{ display:none }
+  .hide{ display:none !important; }
+
+  .hint{
+    margin-top:10px; padding:10px 12px; background:#0f1625;
+    border:1px solid #2b3a58; border-radius:10px; font-size:14px; min-height: 20px;
+  }
+
+  .wrap{ display:flex; gap:16px; margin-top:16px; flex-wrap:wrap; }
+
+  /* Board card */
+  .board-card{
+    background: var(--panel); border:1px solid #263248; border-radius:14px;
+    padding:12px; flex: 1 1 420px; display:flex; flex-direction:column; align-items:center;
+  }
+  .board-card.won .board{ animation: boardGlow 1200ms ease-out 1; }
+  @keyframes boardGlow{
+    0%{ box-shadow: inset 0 0 0 2px #2e4167, 0 12px 30px rgba(0,0,0,0.25), 0 0 0 0 rgba(255,213,74,0) }
+    45%{ box-shadow: inset 0 0 0 2px #2e4167, 0 12px 30px rgba(0,0,0,0.25), 0 0 28px 10px rgba(255,213,74,0.7) }
+    100%{ box-shadow: inset 0 0 0 2px #2e4167, 0 12px 30px rgba(0,0,0,0.25), 0 0 0 0 rgba(255,213,74,0) }
+  }
+
+  .board{
+    width: min(86vw, 560px);
+    aspect-ratio: 1/1;
+    display:grid;
+    grid-template-columns: repeat(8, 1fr);
+    grid-template-rows: repeat(8, 1fr);
+    border: 10px solid #1e2d49;
+    border-radius: 12px;
+    box-shadow: inset 0 0 0 2px #2e4167, 0 12px 30px rgba(0,0,0,0.25);
+    overflow:hidden;
+    user-select:none;
+    touch-action: manipulation;
+  }
+  /* Fallback if aspect-ratio not supported */
+  @supports not (aspect-ratio: 1/1){
+    .board{
+      width: 86vw; height: 86vw;
+      max-width: 560px; max-height: 560px;
+    }
+  }
+  .sq{
+    position:relative; display:flex; align-items:center; justify-content:center;
+    font-size: clamp(16px, 4.8vw, 28px); line-height:1; transition: background-color .06s ease-out, transform .06s;
+    cursor:pointer;
+  }
+  .sq.light{ background: var(--sq-light); color:#222;}
+  .sq.dark{ background: var(--sq-dark); color:#111;}
+  .sq:active{ transform: scale(0.99); }
+  .glyph{ position: relative; z-index: 2; pointer-events:none; transform: translateZ(0); }
+  .coord{ position:absolute; z-index: 1; bottom:4px; right:6px; font-size: 11px; opacity:.55; font-variant-numeric: tabular-nums; }
+  .sq.light .coord{ color:#000 } .sq.dark .coord{ color:#fff }
+
+  /* Shared visuals */
+  .sq.clicked{ outline: 2px solid rgba(0,0,0,0.15); outline-offset: -2px; }
+  .sq.win .glyph{ animation: bounce 700ms ease; font-size: clamp(22px, 6vw, 42px); }
+  @keyframes bounce{ 0%{ transform: translateY(-8px) scale(0.9) } 50%{ transform: translateY(0) scale(1.05) } 100%{ transform: translateY(-1px) scale(1) } }
+  .sq.gift > .glyph{ filter: drop-shadow(0 3px 0 rgba(0,0,0,0.15)); }
+
+  /* Knight Maze visuals */
+  .sq.blocked{
+    background: repeating-linear-gradient(45deg, rgba(0,0,0,.15) 0 6px, rgba(0,0,0,.25) 6px 12px), var(--sq-dark) !important;
+    color:#333;
+  }
+  .sq.start{ box-shadow: inset 0 0 0 3px rgba(125,255,169,.85); }
+  .sq.goal{ box-shadow: inset 0 0 0 3px rgba(255,213,74,.9); }
+  .sq.candidate{ box-shadow: inset 0 0 0 3px rgba(119,186,255,0.85); }
+  .sq.pathHint{ outline: 3px dashed rgba(119,186,255,0.95); outline-offset: -3px; }
+
+  /* N‑Queens visuals */
+  .sq.conflict{ box-shadow: inset 0 0 0 3px rgba(255,85,85,.85); }
+  .sq.threat:not(.conflict):not(.queen){
+    position: relative;
+    box-shadow: inset 0 0 0 2px rgba(255,159,64,.55);
+  }
+  .sq.threat:not(.conflict):not(.queen)::after{
+    content:'';
+    position:absolute;
+    inset:0;
+    background: rgba(0,0,0,0.16);
+    border-radius: inherit;
+    pointer-events: none;
+  }
+
+  /* Knight Lights visuals (lit tiles glow) */
+  .sq.lit::after{
+    content:'';
+    position:absolute; inset:0;
+    background:
+      radial-gradient(60% 60% at 50% 50%, rgba(255,255,180,0.7), rgba(255,230,100,0.15) 60%, rgba(0,0,0,0) 65%);
+    mix-blend-mode: screen;
+    pointer-events:none;
+  }
+
+  .side{ flex: 1 1 300px; display:flex; flex-direction:column; gap:12px; }
+  .panel{ background: var(--panel); border:1px solid #263248; border-radius: 14px; padding: 12px; }
+  .gift-log{ display:flex; flex-direction:column; gap:8px; max-height: 260px; overflow:auto; }
+  .gift-item{ background:#0f1625; border:1px solid #2b3a58; border-radius:10px; padding:8px 10px; font-size:14px; }
+
+  .hint .hot{ color: var(--good); }
+  .hint .warm{ color: var(--warn); }
+  .hint .cold{ color: #5fb0ff; }
+
+  footer{ margin: 18px 4px; opacity:.7; font-size:13px; text-align:center; }
+
+  /* Confetti */
+  #confetti{
+    position: fixed; inset:0; pointer-events: none; overflow:hidden; z-index: 9999;
+  }
+  .confetto{
+    position: absolute; top:-10vh; will-change: transform, opacity;
+    animation: fall var(--dur) linear forwards, spin var(--spin) linear infinite;
+    filter: drop-shadow(0 2px 0 rgba(0,0,0,.15));
+  }
+  @keyframes fall{
+    from{ transform: translate3d(var(--x), -10vh, 0) rotate(0deg); opacity: 1; }
+    to{ transform: translate3d(calc(var(--x) + var(--drift)), 110vh, 0) rotate(var(--rot)); opacity: .9; }
+  }
+  @keyframes spin{ from{ transform: rotate(0deg) } to{ transform: rotate(360deg) } }
+
+  /* A11y: visible keyboard focus */
+  .sq:focus-visible{
+    outline: 3px solid var(--accent);
+    outline-offset: -3px;
+    box-shadow: 0 0 0 2px rgba(0,0,0,0.25) inset;
+  }
+  .board:focus-visible{
+    box-shadow: inset 0 0 0 2px #2e4167, 0 12px 30px rgba(0,0,0,0.25), 0 0 0 3px var(--accent);
+  }
+  .sr-only{
+    position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0;
+  }
+
+  /* Prefer-reduced-motion: soften effects */
+  @media (prefers-reduced-motion: reduce){
+    .sq:active{ transform: none; }
+    .sq.win .glyph{ animation: none; }
+  }
+
+  /* Home view */
+  #homeView{ margin-top: 16px; }
+  .difficulty-bar{
+    display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin: 8px 0 12px;
+  }
+  .diff-btn{
+    background:#0f1625; border:1px solid #2b3a58; border-radius:999px; padding:8px 14px; font-weight:600;
+  }
+  .diff-btn.active{ border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+  .catalog-grid{
+    display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:12px;
+  }
+  .game-card{
+    background: var(--panel); border:1px solid #263248; border-radius:12px; padding:12px;
+    display:flex; flex-direction:column; gap:8px; min-height: 140px; position: relative;
+  }
+  .game-card h3{ margin:0; font-size: 16px; display:flex; align-items:center; gap:6px; }
+  .game-card p{ margin:0; opacity:.9; font-size: 13px; }
+  .badge{
+    position:absolute; top:10px; right:10px; font-size: 12px; padding:4px 8px; border-radius: 999px; border:1px solid #2b3a58; background:#0f1625; opacity:.85;
+  }
+  .card-actions{ margin-top: auto; display:flex; gap:8px; }
+  .play-btn{}
+  .soon-btn{ opacity:.6; cursor:not-allowed; }
+</style>
+</head>
+<body>
+<div id="confetti" aria-hidden="true"></div>
+
+<div class="app">
+  <header>
+    <h1>Happy Birthday, <span id="nameDisplay">Friend</span>! ♟️</h1>
+    <div class="subtitle">Pick a level, choose a game, and let the confetti fly.</div>
+
+    <div class="controls">
+      <input id="nameInput" type="text" maxlength="24" placeholder="your name" />
+      <button id="saveName">Set name</button>
+
+      <!-- kept hidden; selection happens via Home -> Cards -->
+      <select id="gameSelect" title="Choose a game">
+        <option value="findKing">Find the King (OG)</option>
+        <option value="knightTour">Knight’s Tour</option>
+        <option value="nQueens">N‑Queens</option>
+        <option value="knightMaze">Knight Maze</option>
+        <option value="knightLights">Knight Lights</option>
+      </select>
+
+      <button id="homeBtn">Home</button>
+      <button id="restart">Restart</button>
+      <button id="undo">Undo</button>
+      <button id="hintBtn">Hint</button>
+
+      <div class="spacer"></div>
+
+      <button id="theme">Theme: Classic</button>
+      <button id="party" class="accent">Party ✨</button>
+    </div>
+
+    <div class="status" id="statusBar">
+      <div class="pill">Moves: <strong id="moves">0</strong></div>
+      <div class="pill">Best: <strong id="best">—</strong></div>
+      <div class="pill" id="giftPill">Gifts: <strong id="giftCount">0</strong></div>
+      <div class="pill" id="extraA"></div>
+      <div class="pill" id="extraB"></div>
+    </div>
+    <div class="hint" id="hint" aria-live="polite">Choose a difficulty to see the games.</div>
+  </header>
+
+  <!-- HOME VIEW -->
+  <section id="homeView">
+    <div class="panel">
+      <strong>Choose a difficulty</strong>
+      <div class="difficulty-bar">
+        <button class="diff-btn active" data-level="Easy">Easy</button>
+        <button class="diff-btn" data-level="Medium">Medium</button>
+        <button class="diff-btn" data-level="Hard">Hard</button>
+      </div>
+      <div id="catalogGrid" class="catalog-grid"></div>
+    </div>
+  </section>
+
+  <!-- GAME VIEW -->
+  <section id="gameView" class="hide">
+    <div class="wrap">
+      <div id="boardCard" class="board-card">
+        <div id="board" class="board" aria-label="Chess birthday arcade board"></div>
+      </div>
+      <div class="side">
+        <div class="panel">
+          <strong>How to play</strong>
+          <div id="howto" style="opacity:.95; font-size:14px; margin-top:6px; line-height:1.45">
+            • Pick a game from Home to see instructions here.
+          </div>
+        </div>
+        <div class="panel" id="giftsPanel">
+          <strong>Gifts you’ve unlocked</strong>
+          <div id="giftLog" class="gift-log" aria-live="polite"></div>
+        </div>
+        <div class="panel">
+          <strong>Tip</strong>
+          <div style="opacity:.9; font-size:14px; margin-top:6px">
+            Use H for Hint, U for Undo, R for Restart, T for Theme, P for Party. Arrow keys move on the board; Enter/Space acts.
+          </div>
+        </div>
+      </div>
+    </div>
+    <footer>Made with ♟, brain teasers, and birthday sparkle.</footer>
+  </section>
+</div>
+
+<script>
+(function(){
+  // Elements
+  const boardEl = document.getElementById('board');
+  const boardCard = document.getElementById('boardCard');
+  const nameDisplay = document.getElementById('nameDisplay');
+  const nameInput = document.getElementById('nameInput');
+  const saveNameBtn = document.getElementById('saveName');
+  const restartBtn = document.getElementById('restart');
+  const undoBtn = document.getElementById('undo');
+  const hintBtn = document.getElementById('hintBtn');
+  const themeBtn = document.getElementById('theme');
+  const partyBtn = document.getElementById('party');
+  const gameSelect = document.getElementById('gameSelect');
+  const homeBtn = document.getElementById('homeBtn');
+
+  const homeView = document.getElementById('homeView');
+  const gameView = document.getElementById('gameView');
+  const statusBar = document.getElementById('statusBar');
+
+  const movesEl = document.getElementById('moves');
+  const bestEl = document.getElementById('best');
+  const giftCountEl = document.getElementById('giftCount');
+  const giftPill = document.getElementById('giftPill');
+  const extraA = document.getElementById('extraA');
+  const extraB = document.getElementById('extraB');
+  const hintEl = document.getElementById('hint');
+  const giftLog = document.getElementById('giftLog');
+  const giftsPanel = document.getElementById('giftsPanel');
+  const howto = document.getElementById('howto');
+  const confettiLayer = document.getElementById('confetti');
+  const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // Home: catalog and difficulty
+  const catalogGrid = document.getElementById('catalogGrid');
+  const diffBtns = document.querySelectorAll('.diff-btn');
+  const LEVELS = ['Easy','Medium','Hard'];
+  let currentDifficulty = 'Easy';
+
+  // Utilities
+  const letters = 'abcdefgh'.split('');
+  function toCoord(f, r){ return letters[f] + (8 - r); }
+  function fromCoord(c){
+    const f = letters.indexOf(c[0]);
+    const rank = parseInt(c.slice(1), 10);
+    const r = 8 - rank;
+    return {f,r};
+  }
+  function pulse(el){
+    if (el && el.animate){
+      el.animate(
+        [{ transform:'scale(1)', filter:'brightness(1)' },
+         { transform:'scale(1.02)', filter:'brightness(1.1)' },
+         { transform:'scale(1)', filter:'brightness(1)' }],
+        { duration: 380, easing:'ease' }
+      );
+    }
+  }
+  function shake(el){
+    if (el && el.animate){
+      el.animate(
+        [{ transform:'translateX(0)' },
+         { transform:'translateX(-4px)' },
+         { transform:'translateX(4px)' },
+         { transform:'translateX(0)' }],
+        { duration: 150, easing: 'ease-out' }
+      );
+    }
+  }
+  function randInt(min, maxInclusive){ return Math.floor(Math.random() * (maxInclusive - min + 1)) + min; }
+  function shuffle(arr){ for (let i=arr.length-1;i>0;i--){ const j = Math.floor(Math.random()*(i+1)); const t = arr[i]; arr[i]=arr[j]; arr[j]=t; } return arr; }
+  const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
+
+  // Keyboard focus helpers
+  let squares = new Map(); // coord->element
+  let focusedCoord = 'e4';
+  function focusSquare(coord){
+    const el = squares.get(coord);
+    if (!el) return;
+    const active = document.activeElement;
+    if (active && active.classList && active.classList.contains('sq')) active.tabIndex = -1;
+    el.tabIndex = 0;
+    if (el.focus) el.focus({ preventScroll: true });
+    focusedCoord = coord;
+  }
+  function moveFocusBy(df, dr){
+    const pos = fromCoord(focusedCoord || 'e4');
+    const nf = clamp(pos.f + df, 0, 7);
+    const nr = clamp(pos.r + dr, 0, 7);
+    focusSquare(toCoord(nf, nr));
+  }
+  function clickFocusedSquare(){
+    const el = squares.get(focusedCoord);
+    if (el) el.click();
+  }
+
+  // Themes
+  const themes = [
+    { name:'Classic', vars:{
+      '--sq-light':'#f0d9b5','--sq-dark':'#b58863',
+      '--bg':'#0b0f17','--panel':'#111826','--text':'#ffffff','--accent':'#ffd54a'
+    }},
+    { name:'Midnight', vars:{
+      '--sq-light':'#cfd8e6','--sq-dark':'#516987',
+      '--bg':'#0a0f1a','--panel':'#0f1726','--text':'#e8f1ff','--accent':'#77baff'
+    }},
+    { name:'Emerald', vars:{
+      '--sq-light':'#d8f3dc','--sq-dark':'#95d5b2',
+      '--bg':'#0c1511','--panel':'#0f1a14','--text':'#f1fff6','--accent':'#80ed99'
+    }},
+    { name:'Royal', vars:{
+      '--sq-light':'#efe3ff','--sq-dark':'#b49aff',
+      '--bg':'#120e1b','--panel':'#19102a','--text':'#f8f2ff','--accent':'#c9a7ff'
+    }},
+  ];
+  let themeIndex = 0;
+  function applyTheme(i){
+    const t = themes[i];
+    const root = document.documentElement.style;
+    for (var k in t.vars){
+      if (t.vars.hasOwnProperty(k)) root.setProperty(k, t.vars[k]);
+    }
+    themeBtn.textContent = 'Theme: ' + t.name;
+    try{ localStorage.setItem('bdayChessTheme', String(i)); }catch(e){}
+  }
+
+  // Views
+  function setView(v){
+    if (v === 'home'){
+      homeView.classList.remove('hide');
+      gameView.classList.add('hide');
+      homeBtn.classList.add('hide');
+      restartBtn.classList.add('hide');
+      undoBtn.classList.add('hide');
+      hintBtn.classList.add('hide');
+      giftPill.classList.add('hide');
+      giftsPanel.style.display = 'none';
+      hintEl.textContent = 'Choose a difficulty to see the games.';
+      extraA.textContent = '';
+      extraB.textContent = '';
+    } else {
+      homeView.classList.add('hide');
+      gameView.classList.remove('hide');
+      homeBtn.classList.remove('hide');
+    }
+  }
+
+  // Game catalog (playable + coming soon placeholders)
+  const catalog = [
+    { id:'findKing', title:'Find the King', emoji:'♚', levels:['Easy'], desc:'Tap to find the hidden king; hot/cold hints.', impl:true },
+    { id:'knightLights', title:'Knight Lights', emoji:'💡', levels:['Easy','Medium','Hard'], desc:'Lights Out with knight toggles. Turn all lights off.', impl:true },
+    { id:'coordSprint', title:'Coordinate Sprint', emoji:'🏁', levels:['Easy'], desc:'Click called-out squares fast. Party-friendly!', impl:false },
+    { id:'memoryMatch', title:'Chess Pairs', emoji:'🃏', levels:['Easy'], desc:'Flip and match chess emojis. Casual fun.', impl:false },
+
+    { id:'knightMaze', title:'Knight Maze', emoji:'★', levels:['Medium','Hard'], desc:'Reach ★ using knight moves. Avoid blocked squares.', impl:true },
+    { id:'nQueens', title:'N‑Queens', emoji:'♛', levels:['Medium','Hard'], desc:'Place 8 queens with no conflicts.', impl:true },
+    { id:'nonAttackingKnights', title:'Non‑Attacking Knights', emoji:'♞', levels:['Medium'], desc:'Pack the board with knights that don’t attack.', impl:false },
+    { id:'queenSweep', title:'Queen Sweep', emoji:'👑', levels:['Medium'], desc:'Collect tokens with queen moves.', impl:false },
+
+    { id:'knightTour', title:'Knight’s Tour', emoji:'♞', levels:['Hard'], desc:'Visit all 64 squares without repeats.', impl:true },
+    { id:'knightSweeper', title:'KnightSweeper', emoji:'💣', levels:['Hard'], desc:'Minesweeper, but with knight-distance numbers.', impl:false },
+    { id:'iceRook', title:'Ice Rook Maze', emoji:'🧊', levels:['Hard'], desc:'Slide like a rook until you hit walls; reach ★.', impl:false },
+    { id:'lightsOutKing', title:'Lights Out: King', emoji:'🔆', levels:['Hard'], desc:'Toggle with king adjacency. Variant fun.', impl:false }
+  ];
+
+  function renderCatalog(level){
+    catalogGrid.innerHTML = '';
+    catalog
+      .filter(g => g.levels.includes(level))
+      .forEach(g=>{
+        const card = document.createElement('div');
+        card.className = 'game-card';
+        const h3 = document.createElement('h3');
+        h3.innerHTML = `${g.emoji} <span>${g.title}</span>`;
+        const p = document.createElement('p'); p.textContent = g.desc;
+        const actions = document.createElement('div'); actions.className = 'card-actions';
+        const play = document.createElement('button');
+        play.textContent = g.impl ? 'Play' : 'Soon';
+        play.className = g.impl ? 'play-btn' : 'soon-btn';
+        play.disabled = !g.impl;
+        play.addEventListener('click', ()=> startGame(g.id));
+        actions.appendChild(play);
+        if (!g.impl){
+          const badge = document.createElement('div'); badge.className='badge'; badge.textContent='Coming soon';
+          card.appendChild(badge);
+        }
+        card.appendChild(h3); card.appendChild(p); card.appendChild(actions);
+        catalogGrid.appendChild(card);
+      });
+  }
+
+  diffBtns.forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      diffBtns.forEach(b=> b.classList.remove('active'));
+      btn.classList.add('active');
+      currentDifficulty = btn.dataset.level;
+      renderCatalog(currentDifficulty);
+      hintEl.textContent = `Showing ${currentDifficulty} games.`;
+    });
+  });
+
+  // Board build (ARIA grid + fragment)
+  function buildBoard(){
+    boardEl.setAttribute('role','grid');
+    boardEl.setAttribute('aria-rowcount','8');
+    boardEl.setAttribute('aria-colcount','8');
+    boardEl.setAttribute('tabindex','0');
+
+    boardEl.innerHTML = '';
+    squares.clear();
+
+    const frag = document.createDocumentFragment();
+    for (let r = 0; r < 8; r++){
+      for (let f = 0; f < 8; f++){
+        const coord = toCoord(f, r);
+        const sq = document.createElement('div');
+        sq.className = 'sq ' + (((r+f)&1) ? 'dark':'light');
+        sq.dataset.f = f; sq.dataset.r = r; sq.dataset.coord = coord;
+
+        // A11y: gridcell with label
+        sq.setAttribute('role', 'gridcell');
+        sq.setAttribute('aria-label', 'Square ' + coord);
+        sq.tabIndex = -1;
+
+        const glyph = document.createElement('div'); glyph.className = 'glyph'; glyph.textContent = '';
+        const coordLabel = document.createElement('div'); coordLabel.className = 'coord'; coordLabel.textContent = coord;
+
+        sq.appendChild(glyph); sq.appendChild(coordLabel);
+        sq.addEventListener('click', onSquareClick);
+        squares.set(coord, sq);
+        frag.appendChild(sq);
+      }
+    }
+    boardEl.appendChild(frag);
+  }
+
+  function clearBoardVisuals(){
+    squares.forEach(function(sq){
+      const isDark = sq.classList.contains('dark');
+      sq.className = 'sq ' + (isDark ? 'dark' : 'light'); // keep only base + color
+      var g = sq.querySelector('.glyph');
+      if (g) g.textContent = '';
+      sq.removeAttribute('aria-disabled');
+      sq.tabIndex = -1;
+    });
+    boardCard.classList.remove('won');
+    nameDisplay.classList.remove('shimmer');
+  }
+
+  // Knight neighbors (for Maze + Knight Lights + helpers)
+  const KN_DELTAS = [[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]];
+  const KN_NEI = new Map();
+  function precomputeKnightNeighbors(){
+    KN_NEI.clear();
+    for (let r = 0; r < 8; r++){
+      for (let f = 0; f < 8; f++){
+        const c = toCoord(f,r);
+        const list = [];
+        for (let i=0;i<KN_DELTAS.length;i++){
+          const nf = f + KN_DELTAS[i][0];
+          const nr = r + KN_DELTAS[i][1];
+          if (nf<0||nf>7||nr<0||nr>7) continue;
+          list.push(toCoord(nf,nr));
+        }
+        KN_NEI.set(c, list);
+      }
+    }
+  }
+
+  // Game state
+  let mode = 'findKing';
+  let moves = 0;
+  let bestMap = {}; // keyed by mode|difficulty
+
+  function bestKey(){ return mode + '|' + currentDifficulty; }
+
+  // Find-the-King
+  let king = { f:0, r:0, coord:'e4' };
+  let gifts = new Map();
+  let giftFoundCount = 0;
+  const giftMessages = [
+    'One blitz match voucher — loser buys cake. 🎂',
+    'You get the white pieces all day. ♔',
+    'Time bonus: +5 seconds on every clock you touch today. ⏱️',
+    'Free pass to castle first in any game. O-O!',
+    'A coffee refuel during your next endgame. ☕',
+    'Custom rule: en passant on stray cake crumbs is legal. 🍰',
+    'Your opponents must say “nice move” once per game. 😎',
+    'One “takeback” coupon (birthday person only). 🔁'
+  ];
+  let fkFound = false;
+
+  // Knight’s Tour
+  let ktVisited; // boolean[8][8]
+  let ktPath = []; // coords in order
+
+  // N-Queens
+  let queens = new Set();
+  let queenStack = [];
+
+  // Knight Maze
+  let km = { blocked:new Set(), start:null, goal:null, current:null, steps:0, pathHistory:[] };
+
+  // Knight Lights (Lights Out: Knight Edition)
+  let kl = { lit:new Set(), history:[], scramble:new Set(), user:new Set(), remaining:new Set(), lastHint:null };
+
+  // Switch views + start game
+  function startGame(id){
+    mode = id;
+    setView('game');
+    switchMode(id);
+    pulse(nameDisplay);
+  }
+
+  // Mode switching
+  function switchMode(newMode){
+    mode = newMode;
+    try{ localStorage.setItem('bdayChessMode', mode); }catch(e){}
+    gameSelect.value = mode;
+    clearBoardVisuals();
+    moves = 0; updateMoves();
+    extraA.textContent = ''; extraB.textContent = '';
+    hintEl.textContent = '';
+    giftLog.innerHTML = '';
+    giftFoundCount = 0; giftCountEl.textContent = '0';
+    fkFound = false;
+
+    // Show/hide mode-relevant UI
+    // Hint available for knightTour, knightMaze, knightLights
+    const hintOn = (mode === 'knightTour' || mode === 'knightMaze' || mode === 'knightLights');
+    const undoOn = (mode === 'knightTour' || mode === 'knightMaze' || mode === 'nQueens' || mode === 'knightLights');
+    hintBtn.classList.toggle('hide', !hintOn);
+    undoBtn.classList.toggle('hide', !undoOn);
+
+    if (mode === 'findKing'){
+      giftPill.classList.remove('hide'); giftsPanel.style.display = 'block';
+    } else { giftPill.classList.add('hide'); giftsPanel.style.display = 'none'; }
+
+    // Best per mode|difficulty
+    try{
+      const bm = localStorage.getItem('bdayChessBestMap');
+      if (bm){ bestMap = JSON.parse(bm); }
+    }catch(e){}
+    bestEl.textContent = (bestMap[bestKey()] !== undefined) ? String(bestMap[bestKey()]) : '—';
+
+    if (mode === 'findKing'){ initFindKing(); }
+    else if (mode === 'knightTour'){ initKnightTour(); }
+    else if (mode === 'nQueens'){ initNQueens(); }
+    else if (mode === 'knightMaze'){ initKnightMaze(); }
+    else if (mode === 'knightLights'){ initKnightLights(); }
+
+    updateHowTo();
+  }
+
+  function updateHowTo(){
+    if (mode === 'findKing'){
+      howto.innerHTML = '• Tap a square to guess the king’s hiding spot.<br/>• Hints show king-distance + direction (↗ = NE).<br/>• Gifts are hidden too. Win fast for a new Best.';
+    } else if (mode === 'knightTour'){
+      howto.innerHTML = '• Pick any start square, then move like a knight.<br/>• Visit all 64 squares without revisiting.<br/>• Hint suggests a low-degree move (Warnsdorff).';
+    } else if (mode === 'nQueens'){
+      howto.innerHTML = '• Place queens (♛) by tapping squares. Tap again to remove.<br/>• Goal: 8 queens with no attacks along rows, columns, or diagonals.<br/>• Covered squares dim; conflicts glow red.';
+    } else if (mode === 'knightMaze'){
+      const blocks = currentDifficulty==='Easy'?10:currentDifficulty==='Medium'?12:14;
+      howto.innerHTML = '• Start (♞) to Star (★) using only knight moves.<br/>• Avoid striped blocked squares ('+blocks+' blocks).<br/>• Hint shows one shortest-step square.';
+    } else if (mode === 'knightLights'){
+      const parNote = '(Hint shows a square from a guaranteed solution.)';
+      howto.innerHTML = '• Tap to toggle this square and all knight-move neighbors.<br/>• Goal: turn all lights off. '+parNote+'<br/>• Undo reverses your last tap.';
+    }
+  }
+
+  // Init per mode
+  function initFindKing(){
+    // place king
+    const kingIndex = randInt(0, 63);
+    const kf = kingIndex % 8, kr = Math.floor(kingIndex / 8);
+    king = { f:kf, r:kr, coord: toCoord(kf, kr) };
+    // sprinkle gifts
+    gifts.clear();
+    const howManyGifts = 6;
+    const pool = new Set();
+    while (pool.size < howManyGifts){
+      const i = randInt(0, 63); const f = i%8, r = Math.floor(i/8);
+      const c = toCoord(f,r); if (c === king.coord) continue; pool.add(c);
+    }
+    const msgs = shuffle(giftMessages.slice()).slice(0, howManyGifts);
+    let idx = 0; pool.forEach(function(c){ gifts.set(c, msgs[idx++]); });
+    hintEl.innerHTML = 'Tap a square to get a hint. The number is king-moves away.';
+    extraA.textContent = '';
+    extraB.textContent = '';
+    focusSquare('e4');
+  }
+
+  function initKnightTour(){
+    ktVisited = Array.from({length:8},function(){ return Array(8).fill(false); });
+    ktPath = [];
+    hintEl.textContent = 'Pick any start square. Visit all 64 squares with knight moves.';
+    extraA.textContent = 'Visited: 0/64';
+    extraB.textContent = 'Stuck? Use Hint';
+    focusSquare('e4');
+  }
+
+  function initNQueens(){
+    queens.clear();
+    queenStack = [];
+    hintEl.textContent = 'Place 8 queens so none attack each other.';
+    extraA.textContent = 'Queens: 0/8';
+    extraB.textContent = 'Conflicts: 0';
+    updateQueensVisuals(); // clear any leftover marks
+    focusSquare('e4');
+  }
+
+  function initKnightMaze(){
+    km = { blocked:new Set(), start:null, goal:null, current:null, steps:0, pathHistory:[] };
+    // random start/goal
+    const sIdx = randInt(0,63), gIdx = randInt(0,63);
+    const sf = sIdx%8, sr = Math.floor(sIdx/8);
+    let gf = gIdx%8, gr = Math.floor(gIdx/8);
+    if (sf===gf && sr===gr){ gf = (gf+3)%8; gr = (gr+4)%8; }
+    km.start = toCoord(sf,sr); km.goal = toCoord(gf,gr);
+
+    // obstacles based on difficulty with guaranteed path
+    let attempts = 0;
+    const blockCount = currentDifficulty==='Easy' ? 10 : currentDifficulty==='Medium' ? 12 : 14;
+    do{
+      attempts++; km.blocked.clear();
+      while (km.blocked.size < blockCount){
+        const i = randInt(0,63); const cf = i%8, cr = Math.floor(i/8);
+        const cc = toCoord(cf,cr);
+        if (cc === km.start || cc === km.goal) continue;
+        km.blocked.add(cc);
+      }
+    } while (!bfsPath(km.start, km.goal, km.blocked) && attempts < 60);
+
+    km.current = km.start; km.steps = 0; km.pathHistory = [km.start];
+
+    // draw visuals
+    squares.forEach(function(sq){
+      sq.classList.remove('blocked','start','goal','candidate','pathHint');
+      var g = sq.querySelector('.glyph'); if (g) g.textContent = '';
+      sq.removeAttribute('aria-disabled');
+    });
+    km.blocked.forEach(function(b){
+      var el = squares.get(b);
+      if (el){ el.classList.add('blocked'); el.setAttribute('aria-disabled','true'); }
+    });
+    var s = squares.get(km.start); var g = squares.get(km.goal);
+    if (s) { s.classList.add('start'); var sg = s.querySelector('.glyph'); if (sg) sg.textContent = '♞'; s.removeAttribute('aria-disabled'); }
+    if (g) { g.classList.add('goal'); var gg = g.querySelector('.glyph'); if (gg) gg.textContent = '★'; g.removeAttribute('aria-disabled'); }
+    highlightKnightCandidates(km.current, km.blocked, new Set()); // maze allows revisits; visited set empty
+    hintEl.textContent = 'Reach ★ using knight moves. Avoid striped squares.';
+    var path0 = bfsPath(km.current, km.goal, km.blocked);
+    extraA.textContent = 'Shortest: ' + (path0 ? path0.length : '—');
+    extraB.textContent = 'Steps: 0';
+    updateMoves(0);
+    focusSquare(km.start);
+  }
+
+  // Knight Lights init
+  function initKnightLights(){
+    kl = { lit:new Set(), history:[], scramble:new Set(), user:new Set(), remaining:new Set(), lastHint:null };
+    // scramble presses based on difficulty
+    const pressCount = currentDifficulty==='Easy' ? 12 : currentDifficulty==='Medium' ? 20 : 32;
+
+    // Start from all-off; press random squares to scramble (guaranteed solvable)
+    let tries = 0;
+    do{
+      kl.lit.clear(); kl.scramble.clear();
+      for (let i=0;i<pressCount;i++){
+        const idx = randInt(0,63);
+        const f = idx%8, r = Math.floor(idx/8);
+        const c = toCoord(f,r);
+        applyKLToggles(c, /*record=*/false); // mutate lit
+        // mark scramble vector (toggle parity)
+        if (kl.scramble.has(c)) kl.scramble.delete(c); else kl.scramble.add(c);
+      }
+      tries++;
+    } while (kl.lit.size === 0 && tries < 5);
+
+    // visuals
+    squares.forEach(function(sq){ sq.classList.remove('lit','pathHint'); });
+    kl.lit.forEach(function(c){ const el = squares.get(c); if (el) el.classList.add('lit'); });
+
+    kl.remaining = new Set(kl.scramble); // starts as scramble vector
+    hintEl.textContent = 'Turn all lights off. Hint will show one square from a solution.';
+    extraA.textContent = 'Lights on: ' + kl.lit.size + '/64';
+    extraB.textContent = '';
+    updateMoves(0);
+    focusSquare('e4');
+  }
+
+  function onSquareClick(e){
+    const sq = e.currentTarget;
+    const f = parseInt(sq.dataset.f,10), r = parseInt(sq.dataset.r,10);
+    const coord = sq.dataset.coord;
+    if (mode === 'findKing') return onFindKingClick(sq, f, r, coord);
+    if (mode === 'knightTour') return onKnightTourClick(sq, f, r, coord);
+    if (mode === 'nQueens') return onNQueensClick(sq, f, r, coord);
+    if (mode === 'knightMaze') return onKnightMazeClick(sq, f, r, coord);
+    if (mode === 'knightLights') return onKnightLightsClick(coord);
+  }
+
+  // Mode handlers
+  function onFindKingClick(sq, f, r, coord){
+    if (fkFound) return;
+    if (sq.classList.contains('clicked')) return;
+
+    sq.classList.add('clicked');
+    updateMoves(moves+1);
+
+    if (gifts.has(coord)){
+      sq.classList.add('gift');
+      var g = sq.querySelector('.glyph'); if (g) g.textContent = '🎁';
+      appendGift('🎁 ' + gifts.get(coord));
+      giftCountEl.textContent = String(++giftFoundCount);
+    }
+
+    if (coord === king.coord){
+      sq.classList.add('win');
+      var gl = sq.querySelector('.glyph'); if (gl) gl.textContent = '♚';
+      hintEl.innerHTML = 'Checkmate! You found the king in <strong>' + moves + '</strong> moves.';
+      fkFound = true;
+      celebrateWin(moves);
+      return;
+    }
+
+    const h = kingHint(f, r, king.f, king.r);
+    const fever = h.d <= 2 ? 'hot' : h.d <= 4 ? 'warm' : 'cold';
+    hintEl.innerHTML = 'Hint: the king is <span class="' + fever + '">' + h.d + '</span> king-moves away ' + (h.arrow ? '('+h.arrow+' '+h.dir+')' : '') + '.';
+  }
+  function kingHint(f, r, kf, kr){
+    const dx = kf - f, dy = kr - r;
+    const d = Math.max(Math.abs(dx), Math.abs(dy));
+    const dir = dirName(dx, dy);
+    const arrow = dirArrow(dx, dy);
+    return { d: d, dir: dir, arrow: arrow };
+  }
+  function dirName(dx, dy){
+    const vert = dy === 0 ? '' : (dy < 0 ? 'N' : 'S');
+    const horz = dx === 0 ? '' : (dx > 0 ? 'E' : 'W');
+    return (vert+horz) || '•';
+  }
+  function dirArrow(dx, dy){
+    const map = {'N':'↑','NE':'↗','E':'→','SE':'↘','S':'↓','SW':'↙','W':'←','NW':'↖','•':'•'};
+    return map[dirName(dx,dy)];
+  }
+
+  function onKnightTourClick(sq, f, r, coord){
+    const here = coord;
+
+    if (ktPath.length === 0){
+      // starting square
+      ktPath.push(here);
+      ktVisited[r][f] = true;
+      setGlyph(here, '♞');
+      highlightKnightCandidates(here, new Set(), visitedSet());
+      extraA.textContent = 'Visited: 1/64';
+      updateMoves(0);
+      return;
+    }
+
+    const last = ktPath[ktPath.length-1];
+    const valid = isKnightMove(last, here) && !visitedSet().has(here);
+    if (!valid){
+      shake(sq);
+      return;
+    }
+
+    // move
+    setStepNumber(last, ktPath.length); // mark number on the trail
+    setGlyph(here, '♞');
+    ktPath.push(here);
+    ktVisited[r][f] = true;
+    updateMoves(ktPath.length-1);
+    extraA.textContent = 'Visited: ' + ktPath.length + '/64';
+
+    // highlight next candidates
+    highlightKnightCandidates(here, new Set(), visitedSet());
+
+    if (ktPath.length === 64){
+      hintEl.textContent = 'Perfect tour! All 64 squares visited!';
+      celebrateWin(ktPath.length-1);
+    } else {
+      const cand = knightCandidates(here, new Set(), visitedSet());
+      extraB.textContent = cand.length ? ('Next moves: ' + cand.length) : 'Dead end';
+    }
+  }
+  function visitedSet(){ const s = new Set(); for (let i=0;i<ktPath.length;i++) s.add(ktPath[i]); return s; }
+  function setGlyph(coord, text){ const el = squares.get(coord); if (el){ var g = el.querySelector('.glyph'); if (g) g.textContent = text; } }
+  function setStepNumber(coord, n){ const el = squares.get(coord); if (el){ var g = el.querySelector('.glyph'); if (g) g.textContent = n; } }
+  function isKnightMove(a, b){
+    const A = fromCoord(a), B = fromCoord(b);
+    const dx = Math.abs(A.f - B.f), dy = Math.abs(A.r - B.r);
+    return (dx===1 && dy===2) || (dx===2 && dy===1);
+  }
+  function knightCandidates(fromCoordStr, blockedSet, visited){
+    if (!visited) visited = new Set();
+    const pos = fromCoord(fromCoordStr);
+    const out = [];
+    for (let i=0;i<KN_DELTAS.length;i++){
+      const df = KN_DELTAS[i][0], dr = KN_DELTAS[i][1];
+      const nf=pos.f+df, nr=pos.r+dr;
+      if (nf<0||nf>7||nr<0||nr>7) continue;
+      const c = toCoord(nf, nr);
+      if (blockedSet && blockedSet.has(c)) continue;
+      if (mode === 'knightTour' && visited.has(c)) continue; // only Tour forbids revisits
+      out.push(c);
+    }
+    return out;
+  }
+  function highlightKnightCandidates(from, blockedSet, visited){
+    if (!visited) visited = new Set();
+    squares.forEach(function(sq){ sq.classList.remove('candidate','pathHint'); });
+    if (!from) return;
+    const cands = knightCandidates(from, blockedSet, visited);
+    for (let i=0;i<cands.length;i++){
+      const el = squares.get(cands[i]);
+      if (el) el.classList.add('candidate');
+    }
+  }
+
+  function onNQueensClick(sq, f, r, coord){
+    if (squares.get(coord).classList.contains('blocked')) return; // just in case
+    if (queens.has(coord)){
+      queens.delete(coord); queenStack.pop();
+      setGlyph(coord,''); squares.get(coord).classList.remove('queen','conflict');
+    } else {
+      if (queens.size >= 8) return;
+      queens.add(coord); queenStack.push(coord);
+      setGlyph(coord,'♛'); squares.get(coord).classList.add('queen');
+    }
+    updateQueensVisuals();
+    extraA.textContent = 'Queens: ' + queens.size + '/8';
+
+    const conflicts = queenConflicts();
+    extraB.textContent = 'Conflicts: ' + conflicts;
+    if (queens.size === 8 && conflicts === 0){
+      hintEl.textContent = '8 queens placed without conflict — nicely done!';
+      celebrateWin(moves);
+    }
+  }
+  function queenConflicts(){
+    let conflicts = 0;
+    squares.forEach(function(sq){ sq.classList.remove('threat','conflict'); });
+    const qArr = Array.from(queens);
+    const attackedBy = new Map();
+    for (let i=0;i<qArr.length;i++){
+      const qc = qArr[i];
+      const rays = queenRays(qc);
+      for (let j=0;j<rays.length;j++){
+        const c = rays[j];
+        attackedBy.set(c, (attackedBy.get(c)||0)+1);
+      }
+    }
+    for (let i=0;i<qArr.length;i++){
+      const qc = qArr[i];
+      const rays = queenRays(qc);
+      let isHit = false;
+      for (let j=0;j<rays.length;j++){
+        if (queens.has(rays[j])){ isHit = true; break; }
+      }
+      if (isHit){ const el = squares.get(qc); if (el) el.classList.add('conflict'); conflicts++; }
+    }
+    attackedBy.forEach(function(count, c){
+      if (!queens.has(c)){ const el = squares.get(c); if (el) el.classList.add('threat'); }
+    });
+    return conflicts;
+  }
+  function queenRays(coord){
+    const pos = fromCoord(coord);
+    const dirs = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
+    const out = [];
+    for (let i=0;i<dirs.length;i++){
+      const df = dirs[i][0], dr = dirs[i][1];
+      let nf=pos.f+df, nr=pos.r+dr;
+      while (nf>=0&&nf<8&&nr>=0&&nr<8){
+        out.push(toCoord(nf,nr));
+        nf+=df; nr+=dr;
+      }
+    }
+    return out;
+  }
+  function updateQueensVisuals(){
+    updateMoves(queenStack.length);
+    queenConflicts();
+  }
+
+  function onKnightMazeClick(sq, f, r, coord){
+    if (km.blocked.has(coord)) return;
+    if (!isKnightMove(km.current, coord)) return;
+
+    // clear old knight glyph if not start
+    if (km.current !== km.start){
+      var prev = squares.get(km.current);
+      if (prev){ var pg = prev.querySelector('.glyph'); if (pg) pg.textContent = ''; }
+    }
+
+    km.current = coord;
+    km.steps++; km.pathHistory.push(coord);
+    updateMoves(km.steps);
+    extraB.textContent = 'Steps: ' + km.steps;
+
+    // redraw glyphs for start, current, goal
+    var sEl = squares.get(km.start);
+    if (sEl){ sEl.classList.add('start'); var sg = sEl.querySelector('.glyph'); if (sg) sg.textContent = '♞'; }
+    var gEl = squares.get(km.goal);
+    if (gEl){ gEl.classList.add('goal'); var gg = gEl.querySelector('.glyph'); if (gg) gg.textContent = '★'; }
+    var cEl = squares.get(km.current);
+    if (cEl){ var cg = cEl.querySelector('.glyph'); if (cg) cg.textContent = '♞'; }
+
+    squares.forEach(function(el){ el.classList.remove('pathHint'); });
+    highlightKnightCandidates(km.current, km.blocked, new Set());
+
+    const path = bfsPath(km.current, km.goal, km.blocked);
+    extraA.textContent = 'Shortest: ' + (path ? path.length : '—');
+
+    if (coord === km.goal){
+      hintEl.textContent = 'Made it! You reached ★ in ' + km.steps + ' steps.';
+      celebrateWin(km.steps);
+    }
+  }
+
+  // Knight Lights handler
+  function onKnightLightsClick(coord){
+    // apply press
+    applyKLPress(coord);
+    if (kl.lastHint){ const el = squares.get(kl.lastHint); if (el) el.classList.remove('pathHint'); kl.lastHint = null; }
+
+    if (kl.lit.size === 0){
+      hintEl.textContent = 'All lights off — brilliant!';
+      celebrateWin(moves);
+    }
+  }
+
+  // Knight Lights helpers
+  function klToggleSetFor(coord){
+    const set = new Set([coord]);
+    const nei = KN_NEI.get(coord) || [];
+    for (let i=0;i<nei.length;i++) set.add(nei[i]);
+    return set;
+  }
+  function applyKLToggles(coord, record=true){
+    // flip self + neighbors in kl.lit
+    const flip = klToggleSetFor(coord);
+    flip.forEach(function(c){
+      if (kl.lit.has(c)) kl.lit.delete(c);
+      else kl.lit.add(c);
+      const el = squares.get(c);
+      if (el) el.classList.toggle('lit');
+    });
+    if (record){
+      kl.history.push(coord);
+      // update user vector + remaining = scramble XOR user
+      if (kl.user.has(coord)) kl.user.delete(coord); else kl.user.add(coord);
+      if (kl.remaining.has(coord)) kl.remaining.delete(coord); else kl.remaining.add(coord);
+    }
+    extraA.textContent = 'Lights on: ' + kl.lit.size + '/64';
+  }
+  function applyKLPress(coord){
+    applyKLToggles(coord, true);
+    updateMoves(moves+1);
+  }
+
+  // BFS for knight maze hint + generation (returns [nextStep,...,goal])
+  function bfsPath(start, goal, blockedSet){
+    if (start === goal) return [start];
+    const q = [start];
+    const seen = new Set([start]);
+    const prev = new Map();
+    while (q.length){
+      const cur = q.shift();
+      const nexts = knightCandidates(cur, blockedSet, new Set());
+      for (let i=0;i<nexts.length;i++){
+        const nxt = nexts[i];
+        if (seen.has(nxt)) continue;
+        seen.add(nxt);
+        prev.set(nxt, cur);
+        if (nxt === goal){
+          const path = [];
+          let t = nxt;
+          while (t && t !== start){
+            path.push(t);
+            t = prev.get(t);
+          }
+          path.reverse();
+          return path;
+        }
+        q.push(nxt);
+      }
+    }
+    return null;
+  }
+
+  // UI helpers
+  function updateMoves(v){
+    if (typeof v === 'number') moves = v;
+    movesEl.textContent = String(moves);
+  }
+  function updateBestIfBetter(score){
+    const key = bestKey();
+    const cur = bestMap[key];
+    if (cur === undefined || score < cur){
+      bestMap[key] = score;
+      bestEl.textContent = String(score);
+      try{ localStorage.setItem('bdayChessBestMap', JSON.stringify(bestMap)); }catch(e){}
+    }
+  }
+  function celebrateWin(score){
+    boardCard.classList.add('won');
+    nameDisplay.classList.add('shimmer');
+    setTimeout(function(){ nameDisplay.classList.remove('shimmer'); }, 1600);
+    confettiBurst(120);
+    updateBestIfBetter(score);
+  }
+
+  function appendGift(text){
+    const item = document.createElement('div');
+    item.className = 'gift-item';
+    item.textContent = text;
+    if (giftLog.firstChild) giftLog.insertBefore(item, giftLog.firstChild);
+    else giftLog.appendChild(item);
+    pulse(item);
+  }
+
+  // Buttons
+  homeBtn.addEventListener('click', ()=>{
+    setView('home');
+    hintEl.textContent = 'Choose a difficulty to see the games.';
+  });
+
+  saveNameBtn.addEventListener('click', function(){
+    const v = (nameInput.value || '').trim();
+    if (!v) return;
+    nameDisplay.textContent = v;
+    try{ localStorage.setItem('bdayChessName', v); }catch(e){}
+    pulse(nameDisplay);
+  });
+  nameInput.addEventListener('keydown', function(e){
+    if (e.key === 'Enter'){
+      saveNameBtn.click();
+      if (boardEl && boardEl.focus) boardEl.focus();
+    }
+  });
+  restartBtn.addEventListener('click', function(){
+    clearBoardVisuals();
+    moves = 0; updateMoves();
+    if (mode === 'findKing'){
+      giftLog.innerHTML = '';
+      giftFoundCount = 0;
+      giftCountEl.textContent = '0';
+      fkFound = false;
+      initFindKing();
+    } else if (mode === 'knightTour'){
+      initKnightTour();
+    } else if (mode === 'nQueens'){
+      initNQueens();
+    } else if (mode === 'knightMaze'){
+      initKnightMaze();
+    } else if (mode === 'knightLights'){
+      initKnightLights();
+    }
+  });
+  undoBtn.addEventListener('click', function(){
+    if (mode === 'knightTour'){
+      if (ktPath.length <= 1){
+        const start = ktPath.pop();
+        if (start){
+          setGlyph(start,'');
+          const pos = fromCoord(start);
+          ktVisited[pos.r][pos.f] = false;
+        }
+        highlightKnightCandidates(null, new Set(), new Set());
+        updateMoves(0); extraA.textContent = 'Visited: 0/64'; extraB.textContent = 'Stuck? Use Hint';
+        return;
+      }
+      const cur = ktPath.pop();
+      const pc = fromCoord(cur);
+      setGlyph(cur,'');
+      ktVisited[pc.r][pc.f] = false;
+      const last = ktPath[ktPath.length-1];
+      setGlyph(last,'♞');
+      updateMoves(ktPath.length-1);
+      extraA.textContent = 'Visited: ' + ktPath.length + '/64';
+      highlightKnightCandidates(last, new Set(), visitedSet());
+      extraB.textContent = '';
+    } else if (mode === 'nQueens'){
+      const last = queenStack.pop();
+      if (last){
+        queens.delete(last); setGlyph(last,''); const el = squares.get(last); if (el) el.classList.remove('queen','conflict');
+        updateQueensVisuals();
+        extraA.textContent = 'Queens: ' + queens.size + '/8';
+        extraB.textContent = 'Conflicts: ' + queenConflicts();
+      }
+    } else if (mode === 'knightMaze'){
+      if (km.pathHistory.length > 1){
+        const cur = km.pathHistory.pop();
+        if (cur !== km.goal) setGlyph(cur,''); // clear any stray glyph
+        km.current = km.pathHistory[km.pathHistory.length-1];
+        km.steps = Math.max(0, km.steps-1);
+        setGlyph(km.current, '♞');
+        setGlyph(km.goal, '★');
+        updateMoves(km.steps);
+        extraB.textContent = 'Steps: ' + km.steps;
+        highlightKnightCandidates(km.current, km.blocked, new Set());
+        squares.forEach(function(el){ el.classList.remove('pathHint'); });
+        const path = bfsPath(km.current, km.goal, km.blocked);
+        extraA.textContent = 'Shortest: ' + (path ? path.length : '—');
+      }
+    } else if (mode === 'knightLights'){
+      if (kl.history.length){
+        const last = kl.history.pop();
+        // reverse press: same toggles, but revert user+remaining tracking
+        // We manually reverse user+remaining then call toggles without record
+        if (kl.user.has(last)) kl.user.delete(last); else kl.user.add(last);
+        if (kl.remaining.has(last)) kl.remaining.delete(last); else kl.remaining.add(last);
+        applyKLToggles(last, false);
+        updateMoves(Math.max(0, moves-1));
+      }
+    }
+  });
+  hintBtn.addEventListener('click', function(){
+    if (mode === 'knightTour'){
+      if (ktPath.length === 0){ hintEl.textContent = 'Pick a starting square first.'; return; }
+      const cur = ktPath[ktPath.length-1];
+      const cands = knightCandidates(cur, new Set(), visitedSet());
+      if (cands.length === 0){ hintEl.textContent = 'No candidates — undo to backtrack.'; return; }
+      // Warnsdorff: choose move with minimal onward degree
+      let bestC = null, bestDeg = 99;
+      for (let i=0;i<cands.length;i++){
+        const c = cands[i];
+        const deg = knightCandidates(c, new Set(), new Set(Array.from(visitedSet()).concat([c]))).length;
+        if (deg < bestDeg){ bestDeg = deg; bestC = c; }
+      }
+      squares.forEach(function(el){ el.classList.remove('pathHint'); });
+      if (bestC){ const el = squares.get(bestC); if (el) el.classList.add('pathHint'); hintEl.textContent = 'Hint: try the dashed square (low-degree move).'; }
+      return;
+    } else if (mode === 'knightMaze'){
+      squares.forEach(function(el){ el.classList.remove('pathHint'); });
+      const path = bfsPath(km.current, km.goal, km.blocked);
+      if (!path){ hintEl.textContent = 'No path? Restart for a new maze.'; return; }
+      const next = path[0];
+      const el = squares.get(next);
+      if (el) el.classList.add('pathHint');
+      hintEl.textContent = 'Hint: dashed square is on a shortest path.';
+      return;
+    } else if (mode === 'knightLights'){
+      // choose from remaining vector; if empty, pick a square that reduces lights most
+      if (kl.lastHint){ const el = squares.get(kl.lastHint); if (el) el.classList.remove('pathHint'); kl.lastHint = null; }
+      let pick = null;
+      if (kl.remaining.size){
+        pick = kl.remaining.values().next().value;
+      } else {
+        // fallback: greedily minimize lights
+        let best=null, bestCount=999;
+        squares.forEach((_, c)=>{
+          const flip = klToggleSetFor(c);
+          let count = kl.lit.size;
+          flip.forEach(cc=>{ count += kl.lit.has(cc) ? -1 : 1; });
+          if (count < bestCount){ bestCount = count; best = c; }
+        });
+        pick = best;
+      }
+      if (pick){
+        const el = squares.get(pick);
+        if (el){ el.classList.add('pathHint'); kl.lastHint = pick; hintEl.textContent = 'Hint: dashed square is part of a solution.'; }
+      }
+    }
+  });
+  themeBtn.addEventListener('click', function(){
+    themeIndex = (themeIndex + 1) % themes.length;
+    applyTheme(themeIndex);
+  });
+  partyBtn.addEventListener('click', function(){ confettiBurst(100); });
+  gameSelect.addEventListener('change', function(e){ switchMode(e.target.value); });
+
+  // Keyboard shortcuts + grid navigation
+  document.addEventListener('keydown', function(e){
+    const t = e.target;
+    const isTyping = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
+    if (isTyping) return;
+
+    const k = (e.key || '').toLowerCase();
+    if (k === 'h'){ if (!hintBtn.classList.contains('hide')) { hintBtn.click(); e.preventDefault(); } return; }
+    if (k === 'u'){ if (!undoBtn.classList.contains('hide')) { undoBtn.click(); e.preventDefault(); } return; }
+    if (k === 'r'){ if (!restartBtn.classList.contains('hide')) { restartBtn.click(); e.preventDefault(); } return; }
+    if (k === 't'){ themeBtn.click(); e.preventDefault(); return; }
+    if (k === 'p'){ partyBtn.click(); e.preventDefault(); return; }
+
+    const active = document.activeElement;
+    const onBoard = (active && boardEl.contains(active)) || active === document.body;
+    if (!onBoard) return;
+
+    if (e.key === 'ArrowUp'){ moveFocusBy(0,-1); e.preventDefault(); }
+    else if (e.key === 'ArrowDown'){ moveFocusBy(0,1); e.preventDefault(); }
+    else if (e.key === 'ArrowLeft'){ moveFocusBy(-1,0); e.preventDefault(); }
+    else if (e.key === 'ArrowRight'){ moveFocusBy(1,0); e.preventDefault(); }
+    else if (e.key === 'Enter' || e.key === ' '){ clickFocusedSquare(); e.preventDefault(); }
+  });
+
+  // Confetti
+  function confettiBurst(count){
+    if (count === undefined) count = 60;
+    if (prefersReducedMotion) count = Math.max(10, Math.floor(count/3));
+    const pieces = ['♔','♕','♖','♗','♘','♙','♚','♛','♜','♝','♞','♟','★','🎂'];
+    for (let i=0;i<count;i++){
+      const span = document.createElement('span');
+      span.className = 'confetto';
+      span.textContent = pieces[randInt(0, pieces.length-1)];
+      const x = Math.random()*100; // vw
+      const drift = (Math.random()*40 - 20) + 'vw';
+      const dur = (3 + Math.random()*3).toFixed(2) + 's';
+      const spin = (1.5 + Math.random()*2).toFixed(2) + 's';
+      const rot = (360 + Math.random()*720) + 'deg';
+      const hue = Math.floor(Math.random()*360);
+      span.style.left = x + 'vw';
+      span.style.fontSize = (16 + Math.random()*28) + 'px';
+      span.style.color = 'hsl(' + hue + ',85%,' + (60+Math.random()*20) + '%)';
+      span.style.setProperty('--x', x+'vw');
+      span.style.setProperty('--drift', drift);
+      span.style.setProperty('--dur', dur);
+      span.style.setProperty('--spin', spin);
+      span.style.setProperty('--rot', rot);
+      confettiLayer.appendChild(span);
+      span.addEventListener('animationend', function(){ if (span && span.parentNode) span.parentNode.removeChild(span); });
+    }
+  }
+
+  // Persistence
+  try{
+    const savedName = localStorage.getItem('bdayChessName') || '';
+    if (savedName){ nameDisplay.textContent = savedName; nameInput.value = savedName; }
+    const savedTheme = localStorage.getItem('bdayChessTheme');
+    if (savedTheme !== null){ themeIndex = parseInt(savedTheme,10) || 0; }
+    applyTheme(themeIndex);
+    const stored = localStorage.getItem('bdayChessBestMap'); if (stored){ bestMap = JSON.parse(stored); }
+    const savedMode = localStorage.getItem('bdayChessMode');
+    if (savedMode){ mode = savedMode; }
+  }catch(e){
+    applyTheme(themeIndex);
+  }
+
+  // Init
+  buildBoard();
+  precomputeKnightNeighbors();
+  renderCatalog(currentDifficulty);
+  setView('home');
+  // A little birthday sparkle on load
+  setTimeout(()=>{ confettiBurst(50); }, 300);
+
+  // Game click handlers at end (reuse)
+  function onKnightLightsHint(){ /* reserved if needed */ }
+
+})();
+</script>
+</body>
+</html>
