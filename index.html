@@ -4,6 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
 <title>Birthday Chess Arcade</title>
+<meta name="description" content="A tiny chess-themed birthday arcade with puzzles, daily challenges, and confetti." />
 <style>
   :root{
     --sq-light:#f0d9b5;
@@ -16,6 +17,7 @@
     --warn:#ff9f40;
     --bad:#ff5555;
     --info:#77baff;
+    --ring:#77baff;
   }
   *{box-sizing:border-box}
   html,body{height:100%}
@@ -28,13 +30,15 @@
       radial-gradient(900px 500px at 110% 120%, #1e2435 0%, transparent 70%),
       linear-gradient(180deg, #0b0f17, var(--bg));
   }
-  .app{ max-width: 1100px; margin: 24px auto; padding: 16px; }
+  .app{ max-width: 1040px; margin: 24px auto; padding: 16px; }
   header{
-    background: var(--panel);
+    position: sticky; top: 0; z-index: 4;
+    background: rgba(17,24,38,0.85);
     border: 1px solid #263248;
     border-radius: 14px;
     padding: 16px;
     box-shadow: 0 6px 24px rgba(0,0,0,0.25);
+    backdrop-filter: blur(8px);
   }
   h1{
     margin: 0 0 8px 0;
@@ -44,14 +48,13 @@
   #nameDisplay.shimmer{
     background: linear-gradient(90deg, var(--accent), #ffffff, var(--accent));
     background-size: 200% auto;
-    background-clip: text;
     -webkit-background-clip: text;
-    color: transparent;
     -webkit-text-fill-color: transparent;
     animation: shimmer 1.8s ease-out 1;
   }
   @keyframes shimmer{ from{ background-position: 0% 50% } to{ background-position: 100% 50% } }
-  .subtitle{ opacity: .85; margin-bottom: 12px; }
+
+  .subtitle{ opacity: .85; margin-bottom: 12px; display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
   .controls{
     display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:8px 0 6px;
   }
@@ -59,7 +62,7 @@
     background:#0f1625; color:var(--text); border:1px solid #2b3a58;
     border-radius:10px; padding:10px 12px; outline:none;
   }
-  select{ min-width: 180px; display:none; } /* hidden; selection happens via Home -> Cards */
+  select{ min-width: 180px; }
   input[type="text"]{ min-width: 160px; }
   button{
     background: linear-gradient(180deg, #263a5c, #1e2d49);
@@ -68,24 +71,28 @@
     padding: 10px 12px;
     border-radius: 10px;
     cursor: pointer;
-    transition: transform .04s ease, filter .2s;
+    transition: transform .06s ease, filter .2s, box-shadow .2s;
   }
   button:hover{ filter: brightness(1.06) }
-  button:active{ transform: translateY(1px) }
+  button:active{ transform: translateY(1px) scale(0.99) }
   button.accent{
     background: linear-gradient(180deg, #7a5cff, #5c3dff);
     border-color:#7a5cff;
   }
+  .chip{
+    background:#0f1625; border:1px solid #2b3a58; border-radius:999px; padding:8px 14px; font-weight:600; cursor:pointer;
+    transition: transform .06s ease, filter .2s;
+  }
+  .chip.active{ border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
   .controls .spacer{ flex:1 1 auto }
 
   .status{
-    display:flex; flex-wrap:wrap; gap: 12px; margin-top:10px; font-size: 14px; opacity:0.95;
+    display:flex; flex-wrap:wrap; gap: 12px; margin-top:10px; font-size: 14px; opacity:0.95; align-items:center;
   }
   .status .pill{
-    background:#0f1625; padding:6px 10px; border:1px solid #2b3a58; border-radius: 999px;
+    background:#0f1625; padding:6px 10px; border:1px solid #2b3a58; border-radius: 999px; display:flex; align-items:center; gap:8px;
   }
   .pill.hide{ display:none }
-  .hide{ display:none !important; }
 
   .hint{
     margin-top:10px; padding:10px 12px; background:#0f1625;
@@ -94,10 +101,9 @@
 
   .wrap{ display:flex; gap:16px; margin-top:16px; flex-wrap:wrap; }
 
-  /* Board card */
   .board-card{
     background: var(--panel); border:1px solid #263248; border-radius:14px;
-    padding:12px; flex: 1 1 420px; display:flex; flex-direction:column; align-items:center;
+    padding:12px; flex: 1 1 420px; display:flex; flex-direction:column; align-items:center; position:relative;
   }
   .board-card.won .board{ animation: boardGlow 1200ms ease-out 1; }
   @keyframes boardGlow{
@@ -128,7 +134,7 @@
   }
   .sq{
     position:relative; display:flex; align-items:center; justify-content:center;
-    font-size: clamp(16px, 4.8vw, 28px); line-height:1; transition: background-color .06s ease-out, transform .06s;
+    font-size: clamp(16px, 4.8vw, 28px); line-height:1; transition: background-color .06s ease, transform .06s, box-shadow .06s, outline-color .12s ease;
     cursor:pointer;
   }
   .sq.light{ background: var(--sq-light); color:#222;}
@@ -138,7 +144,7 @@
   .coord{ position:absolute; z-index: 1; bottom:4px; right:6px; font-size: 11px; opacity:.55; font-variant-numeric: tabular-nums; }
   .sq.light .coord{ color:#000 } .sq.dark .coord{ color:#fff }
 
-  /* Shared visuals */
+  /* Micro interactions */
   .sq.clicked{ outline: 2px solid rgba(0,0,0,0.15); outline-offset: -2px; }
   .sq.win .glyph{ animation: bounce 700ms ease; font-size: clamp(22px, 6vw, 42px); }
   @keyframes bounce{ 0%{ transform: translateY(-8px) scale(0.9) } 50%{ transform: translateY(0) scale(1.05) } 100%{ transform: translateY(-1px) scale(1) } }
@@ -168,6 +174,8 @@
     border-radius: inherit;
     pointer-events: none;
   }
+  /* Queens hover peek */
+  .sq.peek{ outline: 2px dashed rgba(255,159,64,.6); outline-offset: -2px; }
 
   /* Knight Lights visuals (lit tiles glow) */
   .sq.lit::after{
@@ -190,9 +198,38 @@
 
   footer{ margin: 18px 4px; opacity:.7; font-size:13px; text-align:center; }
 
+  /* Progress ring */
+  .ring{ width:22px; height:22px; border-radius:50%; background:
+    conic-gradient(var(--ring) 0deg, var(--ring) var(--deg,0deg), rgba(255,255,255,0.12) var(--deg,0deg) 360deg);
+    box-shadow: inset 0 0 0 3px rgba(0,0,0,.25);
+  }
+
+  /* Modals */
+  .modal-backdrop{ position: fixed; inset:0; background: rgba(0,0,0,0.5); display:none; align-items:center; justify-content:center; z-index: 9998; }
+  .modal{ background: var(--panel); border:1px solid #263248; border-radius: 14px; padding: 14px; width: min(92vw, 560px); box-shadow: 0 20px 60px rgba(0,0,0,.45); }
+  .modal h3{ margin: 0 0 8px 0; }
+  .modal-actions{ display:flex; justify-content:flex-end; gap:8px; margin-top:10px; }
+  .close-x{ position:absolute; right:14px; top:10px; cursor:pointer; opacity:.85; }
+
+  /* Home view */
+  .hide{ display:none !important; }
+  #homeView .panel{ padding:16px; }
+  .difficulty-bar{ display:flex; gap:10px; flex-wrap:wrap; }
+  .catalog-grid{ display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:12px; margin-top: 12px; }
+  .game-card{ background: var(--panel); border:1px solid #263248; border-radius:12px; padding:12px; display:flex; flex-direction:column; gap:8px; min-height: 140px; position: relative; transition: transform .08s ease; }
+  .game-card:hover{ transform: translateY(-2px); }
+  .game-card h3{ margin:0; font-size: 16px; display:flex; align-items:center; gap:6px; }
+  .game-card p{ margin:0; opacity:.9; font-size: 13px; }
+  .badge{ position:absolute; top:10px; right:10px; font-size: 12px; padding:4px 8px; border-radius: 999px; border:1px solid #2b3a58; background:#0f1625; opacity:.85; }
+  .card-actions{ margin-top: auto; display:flex; gap:8px; }
+  .soon-btn{ opacity:.6; cursor:not-allowed; }
+
+  /* Toast */
+  #toast{ position: fixed; left:50%; transform: translateX(-50%); bottom: 18px; background:#101827; color:#eaf2ff; border:1px solid #2b3a58; border-radius: 10px; padding: 10px 12px; z-index: 9999; display:none; }
+
   /* Confetti */
   #confetti{
-    position: fixed; inset:0; pointer-events: none; overflow:hidden; z-index: 9999;
+    position: fixed; inset:0; pointer-events: none; overflow:hidden; z-index: 9997;
   }
   .confetto{
     position: absolute; top:-10vh; will-change: transform, opacity;
@@ -205,7 +242,7 @@
   }
   @keyframes spin{ from{ transform: rotate(0deg) } to{ transform: rotate(360deg) } }
 
-  /* A11y: visible keyboard focus */
+  /* Focus */
   .sq:focus-visible{
     outline: 3px solid var(--accent);
     outline-offset: -3px;
@@ -214,40 +251,28 @@
   .board:focus-visible{
     box-shadow: inset 0 0 0 2px #2e4167, 0 12px 30px rgba(0,0,0,0.25), 0 0 0 3px var(--accent);
   }
-  .sr-only{
-    position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0;
-  }
 
-  /* Prefer-reduced-motion: soften effects */
+  /* Prefer-reduced-motion */
   @media (prefers-reduced-motion: reduce){
     .sq:active{ transform: none; }
     .sq.win .glyph{ animation: none; }
+    .game-card:hover{ transform:none; }
   }
 
-  /* Home view */
-  #homeView{ margin-top: 16px; }
-  .difficulty-bar{
-    display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin: 8px 0 12px;
+  /* Idle Charm */
+  #idleCharm{ position:absolute; inset:0; pointer-events:none; overflow:hidden; }
+  .charm{
+    position:absolute; font-size:22px; opacity:.08;
+    animation: drift 14s linear infinite;
   }
-  .diff-btn{
-    background:#0f1625; border:1px solid #2b3a58; border-radius:999px; padding:8px 14px; font-weight:600;
+  @keyframes drift{
+    from{ transform: translateY(0) translateX(0); }
+    to{ transform: translateY(-40px) translateX(100px); }
   }
-  .diff-btn.active{ border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
-  .catalog-grid{
-    display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:12px;
-  }
-  .game-card{
-    background: var(--panel); border:1px solid #263248; border-radius:12px; padding:12px;
-    display:flex; flex-direction:column; gap:8px; min-height: 140px; position: relative;
-  }
-  .game-card h3{ margin:0; font-size: 16px; display:flex; align-items:center; gap:6px; }
-  .game-card p{ margin:0; opacity:.9; font-size: 13px; }
-  .badge{
-    position:absolute; top:10px; right:10px; font-size: 12px; padding:4px 8px; border-radius: 999px; border:1px solid #2b3a58; background:#0f1625; opacity:.85;
-  }
-  .card-actions{ margin-top: auto; display:flex; gap:8px; }
-  .play-btn{}
-  .soon-btn{ opacity:.6; cursor:not-allowed; }
+
+  /* Zen Mode */
+  .zen *{ animation:none !important; transition:none !important; }
+  .zen #confetti, .zen .confetto{ display:none !important; }
 </style>
 </head>
 <body>
@@ -255,15 +280,21 @@
 
 <div class="app">
   <header>
-    <h1>Happy Birthday, <span id="nameDisplay">Friend</span>! ♟️</h1>
-    <div class="subtitle">Pick a level, choose a game, and let the confetti fly.</div>
+    <div style="display:flex; align-items:center; gap:12px; position:relative;">
+      <h1>Happy Birthday, <span id="nameDisplay">Friend</span>! ♟️</h1>
+      <div id="idleCharm" aria-hidden="true"></div>
+    </div>
+    <div class="subtitle">
+      A tiny chess arcade: pick a game, beat your best, bask in the confetti.
+      <span id="dailyBadge" class="pill hide">Daily Active</span>
+      <span id="partyBadge" class="pill hide">Party Run</span>
+    </div>
 
     <div class="controls">
       <input id="nameInput" type="text" maxlength="24" placeholder="your name" />
       <button id="saveName">Set name</button>
 
-      <!-- kept hidden; selection happens via Home -> Cards -->
-      <select id="gameSelect" title="Choose a game">
+      <select id="gameSelect" title="Choose a game" style="display:none">
         <option value="findKing">Find the King (OG)</option>
         <option value="knightTour">Knight’s Tour</option>
         <option value="nQueens">N‑Queens</option>
@@ -272,11 +303,21 @@
       </select>
 
       <button id="homeBtn">Home</button>
+      <button id="dailyBtn" class="chip">Daily</button>
       <button id="restart">Restart</button>
       <button id="undo">Undo</button>
       <button id="hintBtn">Hint</button>
 
       <div class="spacer"></div>
+
+      <div class="pill">
+        <div id="progressRing" class="ring" title="Progress"></div>
+      </div>
+      <button id="zenBtn">Zen</button>
+      <button id="sfxBtn">SFX</button>
+      <button id="hapticsBtn">Haptics</button>
+      <button id="leaderBtn">Leaderboard</button>
+      <button id="confettiBtn">Confetti Studio</button>
 
       <button id="theme">Theme: Classic</button>
       <button id="party" class="accent">Party ✨</button>
@@ -296,12 +337,18 @@
   <section id="homeView">
     <div class="panel">
       <strong>Choose a difficulty</strong>
-      <div class="difficulty-bar">
-        <button class="diff-btn active" data-level="Easy">Easy</button>
-        <button class="diff-btn" data-level="Medium">Medium</button>
-        <button class="diff-btn" data-level="Hard">Hard</button>
+      <div class="difficulty-bar" style="margin-top:8px">
+        <button class="chip active" data-level="Easy">Easy</button>
+        <button class="chip" data-level="Medium">Medium</button>
+        <button class="chip" data-level="Hard">Hard</button>
+        <button id="partyRunBtn" class="chip" title="Play a 3‑game mini‑gauntlet">Party Run</button>
       </div>
       <div id="catalogGrid" class="catalog-grid"></div>
+    </div>
+
+    <div class="panel" style="margin-top:14px">
+      <strong>Coming soon</strong>
+      <div id="comingGrid" class="catalog-grid" style="margin-top:8px"></div>
     </div>
   </section>
 
@@ -313,9 +360,15 @@
       </div>
       <div class="side">
         <div class="panel">
-          <strong>How to play</strong>
+          <div style="display:flex; align-items:center; justify-content:space-between;">
+            <strong>How to play</strong>
+            <div id="explainToggles" style="display:flex; gap:6px;">
+              <button id="toggleExplainA" class="chip" style="padding:4px 8px;">Explain A</button>
+              <button id="toggleExplainB" class="chip" style="padding:4px 8px;">Explain B</button>
+            </div>
+          </div>
           <div id="howto" style="opacity:.95; font-size:14px; margin-top:6px; line-height:1.45">
-            • Pick a game from Home to see instructions here.
+            Pick a game from Home to see instructions here.
           </div>
         </div>
         <div class="panel" id="giftsPanel">
@@ -327,6 +380,10 @@
           <div style="opacity:.9; font-size:14px; margin-top:6px">
             Use H for Hint, U for Undo, R for Restart, T for Theme, P for Party. Arrow keys move on the board; Enter/Space acts.
           </div>
+          <div id="shareRow" style="margin-top:10px; display:flex; gap:8px; flex-wrap:wrap;">
+            <button id="shareBtn">Share</button>
+            <button id="shareImgBtn">Share image</button>
+          </div>
         </div>
       </div>
     </div>
@@ -334,9 +391,77 @@
   </section>
 </div>
 
+<!-- Modals -->
+<div id="leaderModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="leaderTitle">
+  <div class="modal">
+    <div class="close-x" data-close="#leaderModal">✕</div>
+    <h3 id="leaderTitle">Leaderboard</h3>
+    <div id="leaderContent" style="font-size:14px;"></div>
+    <div class="modal-actions">
+      <button data-close="#leaderModal">Close</button>
+    </div>
+  </div>
+</div>
+
+<div id="confettiModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="confettiTitle">
+  <div class="modal">
+    <div class="close-x" data-close="#confettiModal">✕</div>
+    <h3 id="confettiTitle">Confetti Studio</h3>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; font-size:14px;">
+      <label>Pieces (comma separated):
+        <input id="confettiPiecesInput" type="text" placeholder="♔,♕,★,🎂" />
+      </label>
+      <label>Density:
+        <input id="confettiDensityInput" type="range" min="10" max="200" step="5" />
+      </label>
+      <label>Color mode:
+        <select id="confettiColorMode">
+          <option value="theme">Theme</option>
+          <option value="classic">Classic</option>
+          <option value="pastel">Pastel</option>
+        </select>
+      </label>
+      <div style="display:flex; align-items:flex-end; gap:8px;">
+        <button id="confettiTest">Burst</button>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button id="confettiSave">Save</button>
+      <button data-close="#confettiModal">Close</button>
+    </div>
+  </div>
+</div>
+
+<div id="shareModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="shareTitle">
+  <div class="modal">
+    <div class="close-x" data-close="#shareModal">✕</div>
+    <h3 id="shareTitle">Share your win</h3>
+    <textarea id="shareText" style="width:100%; height:80px; background:#0f1625; color:#fff; border:1px solid #2b3a58; border-radius:8px;"></textarea>
+    <canvas id="shareCanvas" width="900" height="450" style="width:100%; height:auto; margin-top:10px; border:1px solid #2b3a58; border-radius:8px;"></canvas>
+    <div class="modal-actions">
+      <button id="shareCopy">Copy text</button>
+      <button id="shareDownload">Download image</button>
+      <button data-close="#shareModal">Close</button>
+    </div>
+  </div>
+</div>
+
+<div id="achModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="achTitle">
+  <div class="modal">
+    <div class="close-x" data-close="#achModal">✕</div>
+    <h3 id="achTitle">Achievements</h3>
+    <div id="achContent" style="font-size:14px;"></div>
+    <div class="modal-actions">
+      <button data-close="#achModal">Close</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
 <script>
 (function(){
-  // Elements
+  // Element refs
   const boardEl = document.getElementById('board');
   const boardCard = document.getElementById('boardCard');
   const nameDisplay = document.getElementById('nameDisplay');
@@ -347,12 +472,13 @@
   const hintBtn = document.getElementById('hintBtn');
   const themeBtn = document.getElementById('theme');
   const partyBtn = document.getElementById('party');
-  const gameSelect = document.getElementById('gameSelect');
   const homeBtn = document.getElementById('homeBtn');
-
-  const homeView = document.getElementById('homeView');
-  const gameView = document.getElementById('gameView');
-  const statusBar = document.getElementById('statusBar');
+  const dailyBtn = document.getElementById('dailyBtn');
+  const zenBtn = document.getElementById('zenBtn');
+  const sfxBtn = document.getElementById('sfxBtn');
+  const hapticsBtn = document.getElementById('hapticsBtn');
+  const leaderBtn = document.getElementById('leaderBtn');
+  const confettiBtn = document.getElementById('confettiBtn');
 
   const movesEl = document.getElementById('moves');
   const bestEl = document.getElementById('best');
@@ -364,18 +490,52 @@
   const giftLog = document.getElementById('giftLog');
   const giftsPanel = document.getElementById('giftsPanel');
   const howto = document.getElementById('howto');
+  const explainToggles = document.getElementById('explainToggles');
+  const toggleExplainA = document.getElementById('toggleExplainA');
+  const toggleExplainB = document.getElementById('toggleExplainB');
+
+  const homeView = document.getElementById('homeView');
+  const gameView = document.getElementById('gameView');
+  const dailyBadge = document.getElementById('dailyBadge');
+  const partyBadge = document.getElementById('partyBadge');
+
+  const catalogGrid = document.getElementById('catalogGrid');
+  const comingGrid = document.getElementById('comingGrid');
+  const partyRunBtn = document.getElementById('partyRunBtn');
+
+  const progressRing = document.getElementById('progressRing');
+  const shareBtn = document.getElementById('shareBtn');
+  const shareImgBtn = document.getElementById('shareImgBtn');
+
   const confettiLayer = document.getElementById('confetti');
   const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  // Home: catalog and difficulty
-  const catalogGrid = document.getElementById('catalogGrid');
-  const diffBtns = document.querySelectorAll('.diff-btn');
-  const LEVELS = ['Easy','Medium','Hard'];
-  let currentDifficulty = 'Easy';
+  const toastEl = document.getElementById('toast');
 
-  // Utilities
+  // Modals
+  const leaderModal = document.getElementById('leaderModal');
+  const leaderContent = document.getElementById('leaderContent');
+  const confettiModal = document.getElementById('confettiModal');
+  const confettiPiecesInput = document.getElementById('confettiPiecesInput');
+  const confettiDensityInput = document.getElementById('confettiDensityInput');
+  const confettiColorMode = document.getElementById('confettiColorMode');
+  const confettiTest = document.getElementById('confettiTest');
+  const confettiSave = document.getElementById('confettiSave');
+
+  const shareModal = document.getElementById('shareModal');
+  const shareText = document.getElementById('shareText');
+  const shareCanvas = document.getElementById('shareCanvas');
+  const shareCopy = document.getElementById('shareCopy');
+  const shareDownload = document.getElementById('shareDownload');
+
+  const achModal = document.getElementById('achModal');
+  const achContent = document.getElementById('achContent');
+
+  const idleCharm = document.getElementById('idleCharm');
+
+  // Utility
   const letters = 'abcdefgh'.split('');
-  function toCoord(f, r){ return letters[f] + (8 - r); }
+  function toCoord(f, r){ return `${letters[f]}${8 - r}`; }
   function fromCoord(c){
     const f = letters.indexOf(c[0]);
     const rank = parseInt(c.slice(1), 10);
@@ -383,159 +543,169 @@
     return {f,r};
   }
   function pulse(el){
-    if (el && el.animate){
-      el.animate(
-        [{ transform:'scale(1)', filter:'brightness(1)' },
-         { transform:'scale(1.02)', filter:'brightness(1.1)' },
-         { transform:'scale(1)', filter:'brightness(1)' }],
-        { duration: 380, easing:'ease' }
-      );
-    }
+    if (!el?.animate) return;
+    el.animate(
+      [{ transform:'scale(1)', filter:'brightness(1)' },
+       { transform:'scale(1.02)', filter:'brightness(1.1)' },
+       { transform:'scale(1)', filter:'brightness(1)' }],
+      { duration: 320, easing:'ease' }
+    );
   }
   function shake(el){
-    if (el && el.animate){
-      el.animate(
-        [{ transform:'translateX(0)' },
-         { transform:'translateX(-4px)' },
-         { transform:'translateX(4px)' },
-         { transform:'translateX(0)' }],
-        { duration: 150, easing: 'ease-out' }
-      );
-    }
+    if (!el?.animate) return;
+    el.animate(
+      [{ transform:'translateX(0)' },
+       { transform:'translateX(-4px)' },
+       { transform:'translateX(4px)' },
+       { transform:'translateX(0)' }],
+      { duration: 150, easing: 'ease-out' }
+    );
   }
   function randInt(min, maxInclusive){ return Math.floor(Math.random() * (maxInclusive - min + 1)) + min; }
-  function shuffle(arr){ for (let i=arr.length-1;i>0;i--){ const j = Math.floor(Math.random()*(i+1)); const t = arr[i]; arr[i]=arr[j]; arr[j]=t; } return arr; }
+  function shuffle(arr){ for (let i=arr.length-1;i>0;i--){ const j = Math.floor(Math.random()*(i+1)); [arr[i],arr[j]] = [arr[j],arr[i]]; } return arr; }
   const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
 
-  // Keyboard focus helpers
-  let squares = new Map(); // coord->element
-  let focusedCoord = 'e4';
-  function focusSquare(coord){
-    const el = squares.get(coord);
-    if (!el) return;
-    const active = document.activeElement;
-    if (active && active.classList && active.classList.contains('sq')) active.tabIndex = -1;
-    el.tabIndex = 0;
-    if (el.focus) el.focus({ preventScroll: true });
-    focusedCoord = coord;
-  }
-  function moveFocusBy(df, dr){
-    const pos = fromCoord(focusedCoord || 'e4');
-    const nf = clamp(pos.f + df, 0, 7);
-    const nr = clamp(pos.r + dr, 0, 7);
-    focusSquare(toCoord(nf, nr));
-  }
-  function clickFocusedSquare(){
-    const el = squares.get(focusedCoord);
-    if (el) el.click();
+  // Seeded RNG for Daily
+  function mulberry32(a){ return function(){ let t = a += 0x6D2B79F5; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  function dateSeed(str){ // e.g., YYYY-MM-DD
+    let h = 2166136261;
+    for (let i=0;i<str.length;i++){ h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return h >>> 0;
   }
 
-  // Themes
-  const themes = [
-    { name:'Classic', vars:{
+  function showToast(msg){
+    toastEl.textContent = msg;
+    toastEl.style.display = 'block';
+    setTimeout(()=> toastEl.style.display = 'none', 1800);
+  }
+
+  // Sounds (simple oscillator)
+  const audioCtx = (window.AudioContext || window.webkitAudioContext) ? new (window.AudioContext || window.webkitAudioContext)() : null;
+  function beep(freq=440, dur=0.06, type='sine', vol=0.02){
+    if (!settings.sfx || !audioCtx) return;
+    const o = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    o.type = type; o.frequency.value = freq;
+    o.connect(g); g.connect(audioCtx.destination);
+    g.gain.value = vol;
+    o.start();
+    setTimeout(()=>{ o.stop(); }, dur*1000);
+  }
+  function haptic(pattern=20){ if (settings.haptics && navigator.vibrate) navigator.vibrate(pattern); }
+
+  // Themes + unlocks
+  const allThemes = [
+    { id:'classic', name:'Classic', vars:{
       '--sq-light':'#f0d9b5','--sq-dark':'#b58863',
       '--bg':'#0b0f17','--panel':'#111826','--text':'#ffffff','--accent':'#ffd54a'
-    }},
-    { name:'Midnight', vars:{
+    }, locked:false },
+    { id:'midnight', name:'Midnight', vars:{
       '--sq-light':'#cfd8e6','--sq-dark':'#516987',
       '--bg':'#0a0f1a','--panel':'#0f1726','--text':'#e8f1ff','--accent':'#77baff'
-    }},
-    { name:'Emerald', vars:{
+    }, locked:false },
+    { id:'emerald', name:'Emerald Spark', vars:{
       '--sq-light':'#d8f3dc','--sq-dark':'#95d5b2',
       '--bg':'#0c1511','--panel':'#0f1a14','--text':'#f1fff6','--accent':'#80ed99'
-    }},
-    { name:'Royal', vars:{
+    }, locked:true, unlock: { mode:'knightLights', difficulty:'Medium', cond:'moves<=18' } },
+    { id:'royal', name:'Royal Pastel', vars:{
       '--sq-light':'#efe3ff','--sq-dark':'#b49aff',
       '--bg':'#120e1b','--panel':'#19102a','--text':'#f8f2ff','--accent':'#c9a7ff'
-    }},
+    }, locked:true, unlock: { mode:'nQueens', cond:'noUndoWin' } },
+    { id:'gold', name:'Midnight Gold', vars:{
+      '--sq-light':'#f7e6b5','--sq-dark':'#8b6b2e',
+      '--bg':'#0a0f1a','--panel':'#0f1726','--text':'#ffe7a9','--accent':'#ffd54a'
+    }, locked:true, unlock: { mode:'knightTour', cond:'tourComplete' } },
   ];
   let themeIndex = 0;
-  function applyTheme(i){
-    const t = themes[i];
-    const root = document.documentElement.style;
-    for (var k in t.vars){
-      if (t.vars.hasOwnProperty(k)) root.setProperty(k, t.vars[k]);
+  function applyThemeByIndex(i){
+    const t = allThemes[i];
+    for (const [k,v] of Object.entries(t.vars)){
+      document.documentElement.style.setProperty(k, v);
     }
-    themeBtn.textContent = 'Theme: ' + t.name;
-    try{ localStorage.setItem('bdayChessTheme', String(i)); }catch(e){}
+    themeBtn.textContent = 'Theme: ' + t.name + (t.locked ? ' 🔒' : '');
+    localStorage.setItem('bdayChessThemeIdx', String(i));
   }
 
-  // Views
-  function setView(v){
-    if (v === 'home'){
-      homeView.classList.remove('hide');
-      gameView.classList.add('hide');
-      homeBtn.classList.add('hide');
-      restartBtn.classList.add('hide');
-      undoBtn.classList.add('hide');
-      hintBtn.classList.add('hide');
-      giftPill.classList.add('hide');
-      giftsPanel.style.display = 'none';
-      hintEl.textContent = 'Choose a difficulty to see the games.';
-      extraA.textContent = '';
-      extraB.textContent = '';
-    } else {
-      homeView.classList.add('hide');
-      gameView.classList.remove('hide');
-      homeBtn.classList.remove('hide');
-    }
-  }
+  // Settings
+  const settings = {
+    zen: false,
+    sfx: false,
+    haptics: false,
+    confetti: {
+      pieces: ['♔','♕','♖','♗','♘','♙','★','🎂'],
+      density: 100,
+      colorMode: 'theme'
+    },
+    peeksQueens: true,
+    explainsA: false,
+    explainsB: false
+  };
 
-  // Game catalog (playable + coming soon placeholders)
+  // Leaderboard + Achievements
+  let leaderboards = {}; // key: mode|difficulty|daily|party, value: array of {initials, score, timeMs, date}
+  let achievements = {}; // id -> {title, unlockedAt}
+
+  // Home catalog
   const catalog = [
-    { id:'findKing', title:'Find the King', emoji:'♚', levels:['Easy'], desc:'Tap to find the hidden king; hot/cold hints.', impl:true },
-    { id:'knightLights', title:'Knight Lights', emoji:'💡', levels:['Easy','Medium','Hard'], desc:'Lights Out with knight toggles. Turn all lights off.', impl:true },
-    { id:'coordSprint', title:'Coordinate Sprint', emoji:'🏁', levels:['Easy'], desc:'Click called-out squares fast. Party-friendly!', impl:false },
-    { id:'memoryMatch', title:'Chess Pairs', emoji:'🃏', levels:['Easy'], desc:'Flip and match chess emojis. Casual fun.', impl:false },
-
-    { id:'knightMaze', title:'Knight Maze', emoji:'★', levels:['Medium','Hard'], desc:'Reach ★ using knight moves. Avoid blocked squares.', impl:true },
-    { id:'nQueens', title:'N‑Queens', emoji:'♛', levels:['Medium','Hard'], desc:'Place 8 queens with no conflicts.', impl:true },
-    { id:'nonAttackingKnights', title:'Non‑Attacking Knights', emoji:'♞', levels:['Medium'], desc:'Pack the board with knights that don’t attack.', impl:false },
+    { id:'findKing', title:'Find the King', emoji:'♚', levels:['Easy'], desc:'Tap to find the hidden king; hot/cold hints.', impl:true, daily:false },
+    { id:'knightLights', title:'Knight Lights', emoji:'💡', levels:['Easy','Medium','Hard'], desc:'Lights Out with knight toggles. Turn all lights off.', impl:true, daily:true },
+    { id:'knightMaze', title:'Knight Maze', emoji:'★', levels:['Medium','Hard'], desc:'Reach ★ using knight moves. Avoid blocked squares.', impl:true, daily:true },
+    { id:'nQueens', title:'N‑Queens', emoji:'♛', levels:['Medium','Hard'], desc:'Place 8 queens with no conflicts.', impl:true, daily:false },
+    { id:'knightTour', title:'Knight’s Tour', emoji:'♞', levels:['Hard'], desc:'Visit all 64 squares without repeats.', impl:true, daily:false },
+    // Coming soon
+    { id:'knightSweeper', title:'KnightSweeper', emoji:'💣', levels:['Hard'], desc:'Minesweeper with knight-distance numbers.', impl:false },
+    { id:'iceRook', title:'Ice Rook Maze', emoji:'🧊', levels:['Hard'], desc:'Slide like a rook until walls; reach ★.', impl:false },
     { id:'queenSweep', title:'Queen Sweep', emoji:'👑', levels:['Medium'], desc:'Collect tokens with queen moves.', impl:false },
+    { id:'nonAttackingKnights', title:'Non‑Attacking Knights', emoji:'♞', levels:['Medium'], desc:'Pack the board with non-attacking knights.', impl:false },
+    { id:'lightsOutKing', title:'Lights Out: King', emoji:'🔆', levels:['Hard'], desc:'Toggle with king adjacency. Variant fun.', impl:false },
+    { id:'coordSprint', title:'Coordinate Sprint', emoji:'🏁', levels:['Easy'], desc:'Click called-out squares fast.', impl:false },
+    { id:'memoryMatch', title:'Chess Pairs', emoji:'🃏', levels:['Easy'], desc:'Flip and match chess emojis.', impl:false }
+  ];
+  let currentDifficulty = 'Easy';
+  let currentDaily = false;
+  let partyRun = { active:false, queue:[], score:0, idx:0, startTime:0 };
 
-    { id:'knightTour', title:'Knight’s Tour', emoji:'♞', levels:['Hard'], desc:'Visit all 64 squares without repeats.', impl:true },
-    { id:'knightSweeper', title:'KnightSweeper', emoji:'💣', levels:['Hard'], desc:'Minesweeper, but with knight-distance numbers.', impl:false },
-    { id:'iceRook', title:'Ice Rook Maze', emoji:'🧊', levels:['Hard'], desc:'Slide like a rook until you hit walls; reach ★.', impl:false },
-    { id:'lightsOutKing', title:'Lights Out: King', emoji:'🔆', levels:['Hard'], desc:'Toggle with king adjacency. Variant fun.', impl:false }
+  // Board state
+  let squares = new Map(); // coord -> element
+  let mode = 'findKing';
+  let moves = 0;
+  let bestMap = {}; // per-mode bests (include difficulty/daily flag)
+  let startTime = 0; // for timing achievements
+
+  // Game states
+  // Find-the-King
+  let king = { f:0, r:0, coord:'e4' };
+  let gifts = new Map();
+  let fkFound = false;
+  let giftFoundCount = 0;
+  const giftMessages = [
+    'One blitz match voucher — loser buys cake. 🎂',
+    'You get the white pieces all day. ♔',
+    'Time bonus: +5 seconds on every clock you touch today. ⏱️',
+    'Free pass to castle first in any game. O-O!',
+    'A coffee refuel during your next endgame. ☕',
+    'Custom rule: en passant on stray cake crumbs is legal. 🍰',
+    'Your opponents must say “nice move” once per game. 😎',
+    'One “takeback” coupon (birthday person only). 🔁'
   ];
 
-  function renderCatalog(level){
-    catalogGrid.innerHTML = '';
-    catalog
-      .filter(g => g.levels.includes(level))
-      .forEach(g=>{
-        const card = document.createElement('div');
-        card.className = 'game-card';
-        const h3 = document.createElement('h3');
-        h3.innerHTML = `${g.emoji} <span>${g.title}</span>`;
-        const p = document.createElement('p'); p.textContent = g.desc;
-        const actions = document.createElement('div'); actions.className = 'card-actions';
-        const play = document.createElement('button');
-        play.textContent = g.impl ? 'Play' : 'Soon';
-        play.className = g.impl ? 'play-btn' : 'soon-btn';
-        play.disabled = !g.impl;
-        play.addEventListener('click', ()=> startGame(g.id));
-        actions.appendChild(play);
-        if (!g.impl){
-          const badge = document.createElement('div'); badge.className='badge'; badge.textContent='Coming soon';
-          card.appendChild(badge);
-        }
-        card.appendChild(h3); card.appendChild(p); card.appendChild(actions);
-        catalogGrid.appendChild(card);
-      });
-  }
+  // Knight’s Tour
+  let ktVisited; // boolean[8][8]
+  let ktPath = []; // coords in order
+  let usedHint = false;
+  let usedUndo = false;
 
-  diffBtns.forEach(btn=>{
-    btn.addEventListener('click', ()=>{
-      diffBtns.forEach(b=> b.classList.remove('active'));
-      btn.classList.add('active');
-      currentDifficulty = btn.dataset.level;
-      renderCatalog(currentDifficulty);
-      hintEl.textContent = `Showing ${currentDifficulty} games.`;
-    });
-  });
+  // N-Queens
+  let queens = new Set();
+  let queenStack = [];
 
-  // Board build (ARIA grid + fragment)
+  // Knight Maze
+  let km = { blocked:new Set(), start:null, goal:null, current:null, steps:0, pathHistory:[] };
+
+  // Knight Lights
+  let kl = { lit:new Set(), history:[], scramble:new Set(), user:new Set(), remaining:new Set(), lastHint:null };
+
+  // Build board
   function buildBoard(){
     boardEl.setAttribute('role','grid');
     boardEl.setAttribute('aria-rowcount','8');
@@ -550,12 +720,11 @@
       for (let f = 0; f < 8; f++){
         const coord = toCoord(f, r);
         const sq = document.createElement('div');
-        sq.className = 'sq ' + (((r+f)&1) ? 'dark':'light');
+        sq.className = `sq ${((r+f)&1) ? 'dark':'light'}`;
         sq.dataset.f = f; sq.dataset.r = r; sq.dataset.coord = coord;
 
-        // A11y: gridcell with label
         sq.setAttribute('role', 'gridcell');
-        sq.setAttribute('aria-label', 'Square ' + coord);
+        sq.setAttribute('aria-label', `Square ${coord}`);
         sq.tabIndex = -1;
 
         const glyph = document.createElement('div'); glyph.className = 'glyph'; glyph.textContent = '';
@@ -563,6 +732,8 @@
 
         sq.appendChild(glyph); sq.appendChild(coordLabel);
         sq.addEventListener('click', onSquareClick);
+        sq.addEventListener('mouseenter', onSquareHover);
+        sq.addEventListener('mouseleave', onSquareUnhover);
         squares.set(coord, sq);
         frag.appendChild(sq);
       }
@@ -571,76 +742,139 @@
   }
 
   function clearBoardVisuals(){
-    squares.forEach(function(sq){
+    for (const [,sq] of squares){
       const isDark = sq.classList.contains('dark');
       sq.className = 'sq ' + (isDark ? 'dark' : 'light'); // keep only base + color
-      var g = sq.querySelector('.glyph');
-      if (g) g.textContent = '';
+      sq.querySelector('.glyph').textContent = '';
       sq.removeAttribute('aria-disabled');
       sq.tabIndex = -1;
-    });
+      sq.style.outline = '';
+    }
     boardCard.classList.remove('won');
     nameDisplay.classList.remove('shimmer');
   }
 
-  // Knight neighbors (for Maze + Knight Lights + helpers)
-  const KN_DELTAS = [[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]];
-  const KN_NEI = new Map();
-  function precomputeKnightNeighbors(){
-    KN_NEI.clear();
-    for (let r = 0; r < 8; r++){
-      for (let f = 0; f < 8; f++){
-        const c = toCoord(f,r);
-        const list = [];
-        for (let i=0;i<KN_DELTAS.length;i++){
-          const nf = f + KN_DELTAS[i][0];
-          const nr = r + KN_DELTAS[i][1];
-          if (nf<0||nf>7||nr<0||nr>7) continue;
-          list.push(toCoord(nf,nr));
-        }
-        KN_NEI.set(c, list);
-      }
+  // View switching
+  function setView(v){
+    if (v === 'home'){
+      homeView.classList.remove('hide');
+      gameView.classList.add('hide');
+      homeBtn.classList.add('hide');
+      restartBtn.classList.add('hide');
+      undoBtn.classList.add('hide');
+      hintBtn.classList.add('hide');
+      dailyBtn.classList.remove('hide');
+      partyBadge.classList.toggle('hide', true);
+      dailyBadge.classList.toggle('hide', !currentDaily);
+      hintEl.textContent = 'Choose a difficulty to see the games.';
+      updateProgressRing(0);
+    } else {
+      homeView.classList.add('hide');
+      gameView.classList.remove('hide');
+      homeBtn.classList.remove('hide');
+      restartBtn.classList.remove('hide');
+      undoBtn.classList.remove('hide');
+      hintBtn.classList.remove('hide');
+      dailyBtn.classList.remove('hide');
+      partyBadge.classList.toggle('hide', !partyRun.active);
+      dailyBadge.classList.toggle('hide', !currentDaily);
     }
   }
 
-  // Game state
-  let mode = 'findKing';
-  let moves = 0;
-  let bestMap = {}; // keyed by mode|difficulty
+  // Catalog
+  function renderCatalog(level){
+    catalogGrid.innerHTML = '';
+    comingGrid.innerHTML = '';
+    const playable = catalog.filter(g => g.impl && g.levels.includes(level));
+    const coming = catalog.filter(g => !g.impl && g.levels.includes(level));
 
-  function bestKey(){ return mode + '|' + currentDifficulty; }
+    for (const g of playable){
+      const card = document.createElement('div');
+      card.className = 'game-card';
+      const dailyTag = g.daily ? ' <span class="badge">Daily</span>' : '';
+      card.innerHTML = `
+        <h3>${g.emoji} <span>${g.title}</span>${dailyTag}</h3>
+        <p>${g.desc}</p>
+        <div class="card-actions">
+          <button class="accent" data-play="${g.id}">Play</button>
+          ${g.daily ? '<button data-play-daily="'+g.id+'">Play Daily</button>' : ''}
+        </div>
+      `;
+      card.querySelector('[data-play]').addEventListener('click', ()=> { currentDaily=false; startGame(g.id); });
+      if (g.daily){
+        card.querySelector('[data-play-daily]').addEventListener('click', ()=> { currentDaily=true; startGame(g.id); });
+      }
+      catalogGrid.appendChild(card);
+    }
 
-  // Find-the-King
-  let king = { f:0, r:0, coord:'e4' };
-  let gifts = new Map();
-  let giftFoundCount = 0;
-  const giftMessages = [
-    'One blitz match voucher — loser buys cake. 🎂',
-    'You get the white pieces all day. ♔',
-    'Time bonus: +5 seconds on every clock you touch today. ⏱️',
-    'Free pass to castle first in any game. O-O!',
-    'A coffee refuel during your next endgame. ☕',
-    'Custom rule: en passant on stray cake crumbs is legal. 🍰',
-    'Your opponents must say “nice move” once per game. 😎',
-    'One “takeback” coupon (birthday person only). 🔁'
-  ];
-  let fkFound = false;
+    for (const g of coming){
+      const card = document.createElement('div');
+      card.className = 'game-card';
+      card.innerHTML = `
+        <h3>${g.emoji} <span>${g.title}</span></h3>
+        <p>${g.desc}</p>
+        <div class="card-actions">
+          <button class="soon-btn" disabled>Soon</button>
+        </div>
+        <div class="badge">Coming soon</div>
+      `;
+      comingGrid.appendChild(card);
+    }
+  }
 
-  // Knight’s Tour
-  let ktVisited; // boolean[8][8]
-  let ktPath = []; // coords in order
+  // Difficulty buttons
+  document.querySelectorAll('.difficulty-bar .chip').forEach(btn=>{
+    if (btn.id==='partyRunBtn') return;
+    btn.addEventListener('click', ()=>{
+      document.querySelectorAll('.difficulty-bar .chip').forEach(x=> x.classList.remove('active'));
+      btn.classList.add('active');
+      currentDifficulty = btn.dataset.level;
+      renderCatalog(currentDifficulty);
+      hintEl.textContent = `Showing ${currentDifficulty} games.`;
+    });
+  });
 
-  // N-Queens
-  let queens = new Set();
-  let queenStack = [];
+  // Party Run
+  partyRunBtn.addEventListener('click', ()=>{
+    partyRun = {
+      active:true,
+      queue: [
+        { id:'findKing', difficulty:'Easy' },
+        { id:'knightLights', difficulty:'Medium' },
+        { id:'knightMaze', difficulty:'Hard' }
+      ],
+      idx:0,
+      score:0,
+      startTime: performance.now()
+    };
+    partyBadge.classList.remove('hide');
+    currentDifficulty = partyRun.queue[0].difficulty;
+    startGame(partyRun.queue[0].id);
+    showToast('Party Run started! 3 games back-to-back.');
+  });
 
-  // Knight Maze
-  let km = { blocked:new Set(), start:null, goal:null, current:null, steps:0, pathHistory:[] };
+  function nextPartyStage(lastScore=0){
+    if (!partyRun.active) return;
+    partyRun.score += lastScore;
+    partyRun.idx++;
+    if (partyRun.idx >= partyRun.queue.length){
+      partyRun.active = false;
+      partyBadge.classList.add('hide');
+      const totalMs = performance.now() - partyRun.startTime;
+      showToast(`Party Run finished! Score: ${partyRun.score}, Time: ${(totalMs/1000).toFixed(1)}s`);
+      recordLeaderboard('party', partyRun.score, totalMs);
+      setView('home');
+      renderLeaderboard();
+      openModal(leaderModal);
+      return;
+    }
+    const entry = partyRun.queue[partyRun.idx];
+    currentDifficulty = entry.difficulty;
+    startGame(entry.id);
+    showToast(`Stage ${partyRun.idx+1}/3`);
+  }
 
-  // Knight Lights (Lights Out: Knight Edition)
-  let kl = { lit:new Set(), history:[], scramble:new Set(), user:new Set(), remaining:new Set(), lastHint:null };
-
-  // Switch views + start game
+  // Mode switching + difficulty/daily aware
   function startGame(id){
     mode = id;
     setView('game');
@@ -648,11 +882,17 @@
     pulse(nameDisplay);
   }
 
-  // Mode switching
+  function bestKey(){ return mode + '|' + currentDifficulty + (currentDaily ? '|daily' : ''); }
+
+  function updateProgressRing(pct){ // 0..1
+    progressRing.style.setProperty('--deg', (pct*360)+'deg');
+  }
+
+  // Mode switcher
   function switchMode(newMode){
     mode = newMode;
-    try{ localStorage.setItem('bdayChessMode', mode); }catch(e){}
-    gameSelect.value = mode;
+    localStorage.setItem('bdayChessMode', mode);
+    // UI
     clearBoardVisuals();
     moves = 0; updateMoves();
     extraA.textContent = ''; extraB.textContent = '';
@@ -660,25 +900,32 @@
     giftLog.innerHTML = '';
     giftFoundCount = 0; giftCountEl.textContent = '0';
     fkFound = false;
+    usedHint = false; usedUndo = false;
+    startTime = performance.now();
 
-    // Show/hide mode-relevant UI
-    // Hint available for knightTour, knightMaze, knightLights
+    // Buttons vis
     const hintOn = (mode === 'knightTour' || mode === 'knightMaze' || mode === 'knightLights');
+    hintBtn.style.display = hintOn ? 'inline-block' : 'none';
     const undoOn = (mode === 'knightTour' || mode === 'knightMaze' || mode === 'nQueens' || mode === 'knightLights');
-    hintBtn.classList.toggle('hide', !hintOn);
-    undoBtn.classList.toggle('hide', !undoOn);
+    undoBtn.style.display = undoOn ? 'inline-block' : 'none';
 
-    if (mode === 'findKing'){
-      giftPill.classList.remove('hide'); giftsPanel.style.display = 'block';
-    } else { giftPill.classList.add('hide'); giftsPanel.style.display = 'none'; }
+    giftPill.classList.toggle('hide', mode !== 'findKing');
+    giftsPanel.style.display = mode === 'findKing' ? 'block' : 'none';
 
-    // Best per mode|difficulty
-    try{
-      const bm = localStorage.getItem('bdayChessBestMap');
-      if (bm){ bestMap = JSON.parse(bm); }
-    }catch(e){}
-    bestEl.textContent = (bestMap[bestKey()] !== undefined) ? String(bestMap[bestKey()]) : '—';
+    dailyBadge.classList.toggle('hide', !currentDaily);
+    partyBadge.classList.toggle('hide', !partyRun.active);
 
+    // Leaderboard Best
+    const bm = localStorage.getItem('bdayChessBestMap');
+    if (bm){ bestMap = JSON.parse(bm); }
+    bestEl.textContent = bestMap[bestKey()] ?? '—';
+
+    // Explain toggles
+    settings.explainsA = false; settings.explainsB = false;
+    toggleExplainA.textContent = 'Explain A'; toggleExplainA.classList.remove('active');
+    toggleExplainB.textContent = 'Explain B'; toggleExplainB.classList.remove('active');
+
+    // Init mode
     if (mode === 'findKing'){ initFindKing(); }
     else if (mode === 'knightTour'){ initKnightTour(); }
     else if (mode === 'nQueens'){ initNQueens(); }
@@ -689,50 +936,144 @@
   }
 
   function updateHowTo(){
+    const dailyTxt = currentDaily ? ' Today’s Daily is active.' : '';
     if (mode === 'findKing'){
-      howto.innerHTML = '• Tap a square to guess the king’s hiding spot.<br/>• Hints show king-distance + direction (↗ = NE).<br/>• Gifts are hidden too. Win fast for a new Best.';
+      howto.innerHTML = '• Tap a square to guess the king’s hiding spot.<br/>• Hints show king-distance + direction (↗ = NE).<br/>• Gifts are hidden too. Win fast for a new Best.' + dailyTxt;
+      explainToggles.style.visibility = 'hidden';
+      updateProgressRing(0);
     } else if (mode === 'knightTour'){
       howto.innerHTML = '• Pick any start square, then move like a knight.<br/>• Visit all 64 squares without revisiting.<br/>• Hint suggests a low-degree move (Warnsdorff).';
+      explainToggles.style.visibility = 'visible';
+      toggleExplainA.textContent = 'Show moves';
+      toggleExplainB.textContent = 'Show degree';
     } else if (mode === 'nQueens'){
       howto.innerHTML = '• Place queens (♛) by tapping squares. Tap again to remove.<br/>• Goal: 8 queens with no attacks along rows, columns, or diagonals.<br/>• Covered squares dim; conflicts glow red.';
+      explainToggles.style.visibility = 'visible';
+      toggleExplainA.textContent = 'Show threats';
+      toggleExplainB.textContent = 'Peeks on';
+      toggleExplainB.classList.toggle('active', settings.peeksQueens);
     } else if (mode === 'knightMaze'){
-      const blocks = currentDifficulty==='Easy'?10:currentDifficulty==='Medium'?12:14;
-      howto.innerHTML = '• Start (♞) to Star (★) using only knight moves.<br/>• Avoid striped blocked squares ('+blocks+' blocks).<br/>• Hint shows one shortest-step square.';
+      howto.innerHTML = '• Start (♞) to Star (★) using only knight moves.<br/>• Avoid striped blocked squares. Hint shows one shortest-step square.' + (currentDaily ? ' Daily seed applied.' : '');
+      explainToggles.style.visibility = 'visible';
+      toggleExplainA.textContent = 'Show shortest';
+      toggleExplainB.textContent = 'Next step';
     } else if (mode === 'knightLights'){
-      const parNote = '(Hint shows a square from a guaranteed solution.)';
-      howto.innerHTML = '• Tap to toggle this square and all knight-move neighbors.<br/>• Goal: turn all lights off. '+parNote+'<br/>• Undo reverses your last tap.';
+      howto.innerHTML = '• Tap to toggle this square and all knight-move neighbors.<br/>• Goal: turn all lights off.' + (currentDaily ? ' Daily seed applied.' : '');
+      explainToggles.style.visibility = 'visible';
+      toggleExplainA.textContent = 'Greedy hint';
+      toggleExplainB.textContent = 'Show next';
     }
   }
 
-  // Init per mode
+  // Explain toggles logic
+  toggleExplainA.addEventListener('click', ()=>{
+    settings.explainsA = !settings.explainsA;
+    toggleExplainA.classList.toggle('active', settings.explainsA);
+    dynamicExplainRefresh();
+  });
+  toggleExplainB.addEventListener('click', ()=>{
+    settings.explainsB = !settings.explainsB;
+    toggleExplainB.classList.toggle('active', settings.explainsB);
+    dynamicExplainRefresh();
+  });
+
+  function dynamicExplainRefresh(){
+    // Clear general outlines
+    for (const [,el] of squares) el.classList.remove('pathHint','candidate','peek');
+
+    if (mode === 'knightTour'){
+      // Show legal next moves and/or onward degree
+      if (ktPath.length){
+        const cur = ktPath[ktPath.length-1];
+        const cands = knightCandidates(cur, new Set(), visitedSet());
+        for (const c of cands){
+          if (settings.explainsA) squares.get(c)?.classList.add('candidate');
+          if (settings.explainsB){
+            // show small degree number
+            const el = squares.get(c);
+            if (el){ el.querySelector('.glyph').textContent = knightCandidates(c, new Set(), new Set([...visitedSet(), c])).length; }
+          }
+        }
+      }
+    } else if (mode === 'nQueens'){
+      // Show threats overlay
+      if (settings.explainsA) queenConflicts();
+      // Peeks toggled separately on hover
+    } else if (mode === 'knightMaze'){
+      if (settings.explainsA){
+        const p = bfsPath(km.current, km.goal, km.blocked) || [];
+        for (const step of p){ squares.get(step)?.classList.add('pathHint'); }
+      }
+      if (settings.explainsB){
+        const p = bfsPath(km.current, km.goal, km.blocked) || [];
+        const next = p[0];
+        if (next) squares.get(next)?.classList.add('candidate');
+      }
+    } else if (mode === 'knightLights'){
+      if (settings.explainsA){
+        // Greedy: show the square that would minimize lights
+        let best=null, bestCount=999;
+        for (const [coord] of squares){
+          const flip = klToggleSetFor(coord);
+          let count = kl.lit.size;
+          flip.forEach(cc=>{ count += kl.lit.has(cc) ? -1 : 1; });
+          if (count < bestCount){ bestCount = count; best = coord; }
+        }
+        if (best) squares.get(best)?.classList.add('pathHint');
+      }
+      if (settings.explainsB){
+        // Show next hint from remaining
+        const next = kl.remaining.values().next().value;
+        if (next) squares.get(next)?.classList.add('candidate');
+      }
+    }
+  }
+
+  // Daily helpers
+  function todayKey(){
+    const d = new Date();
+    const mm = String(d.getMonth()+1).padStart(2,'0');
+    const dd = String(d.getDate()).padStart(2,'0');
+    const k = d.getFullYear() + '-' + mm + '-' + dd;
+    return k;
+  }
+  function dailySolvedKey(){ return 'dailySolved|' + mode + '|' + todayKey(); }
+
+  // Mode init implementations
   function initFindKing(){
-    // place king
-    const kingIndex = randInt(0, 63);
+    // place king (daily or random)
+    let rRand = Math.random;
+    if (currentDaily){
+      rRand = mulberry32(dateSeed('FK|' + todayKey()));
+    }
+    const kingIndex = Math.floor(rRand()*64);
     const kf = kingIndex % 8, kr = Math.floor(kingIndex / 8);
     king = { f:kf, r:kr, coord: toCoord(kf, kr) };
+
     // sprinkle gifts
     gifts.clear();
     const howManyGifts = 6;
     const pool = new Set();
     while (pool.size < howManyGifts){
-      const i = randInt(0, 63); const f = i%8, r = Math.floor(i/8);
+      const i = Math.floor(rRand()*64); const f = i%8, r = Math.floor(i/8);
       const c = toCoord(f,r); if (c === king.coord) continue; pool.add(c);
     }
     const msgs = shuffle(giftMessages.slice()).slice(0, howManyGifts);
-    let idx = 0; pool.forEach(function(c){ gifts.set(c, msgs[idx++]); });
+    let idx = 0; for (const c of pool){ gifts.set(c, msgs[idx++]); }
+
     hintEl.innerHTML = 'Tap a square to get a hint. The number is king-moves away.';
     extraA.textContent = '';
     extraB.textContent = '';
-    focusSquare('e4');
+    updateProgressRing(0);
   }
 
   function initKnightTour(){
-    ktVisited = Array.from({length:8},function(){ return Array(8).fill(false); });
+    ktVisited = Array.from({length:8},()=>Array(8).fill(false));
     ktPath = [];
     hintEl.textContent = 'Pick any start square. Visit all 64 squares with knight moves.';
     extraA.textContent = 'Visited: 0/64';
     extraB.textContent = 'Stuck? Use Hint';
-    focusSquare('e4');
+    updateProgressRing(0);
   }
 
   function initNQueens(){
@@ -742,25 +1083,27 @@
     extraA.textContent = 'Queens: 0/8';
     extraB.textContent = 'Conflicts: 0';
     updateQueensVisuals(); // clear any leftover marks
-    focusSquare('e4');
+    updateProgressRing(0);
   }
 
   function initKnightMaze(){
     km = { blocked:new Set(), start:null, goal:null, current:null, steps:0, pathHistory:[] };
-    // random start/goal
-    const sIdx = randInt(0,63), gIdx = randInt(0,63);
+    // random or daily start/goal
+    let rRand = Math.random;
+    if (currentDaily){ rRand = mulberry32(dateSeed('KM|' + todayKey())); }
+    const sIdx = Math.floor(rRand()*64), gIdx = Math.floor(rRand()*64);
     const sf = sIdx%8, sr = Math.floor(sIdx/8);
     let gf = gIdx%8, gr = Math.floor(gIdx/8);
     if (sf===gf && sr===gr){ gf = (gf+3)%8; gr = (gr+4)%8; }
     km.start = toCoord(sf,sr); km.goal = toCoord(gf,gr);
 
-    // obstacles based on difficulty with guaranteed path
+    // obstacles with guaranteed path
     let attempts = 0;
     const blockCount = currentDifficulty==='Easy' ? 10 : currentDifficulty==='Medium' ? 12 : 14;
     do{
       attempts++; km.blocked.clear();
       while (km.blocked.size < blockCount){
-        const i = randInt(0,63); const cf = i%8, cr = Math.floor(i/8);
+        const i = Math.floor(rRand()*64); const cf = i%8, cr = Math.floor(i/8);
         const cc = toCoord(cf,cr);
         if (cc === km.start || cc === km.goal) continue;
         km.blocked.add(cc);
@@ -770,64 +1113,105 @@
     km.current = km.start; km.steps = 0; km.pathHistory = [km.start];
 
     // draw visuals
-    squares.forEach(function(sq){
+    for (const [,sq] of squares){
       sq.classList.remove('blocked','start','goal','candidate','pathHint');
-      var g = sq.querySelector('.glyph'); if (g) g.textContent = '';
+      sq.querySelector('.glyph').textContent = '';
       sq.removeAttribute('aria-disabled');
-    });
-    km.blocked.forEach(function(b){
-      var el = squares.get(b);
-      if (el){ el.classList.add('blocked'); el.setAttribute('aria-disabled','true'); }
-    });
-    var s = squares.get(km.start); var g = squares.get(km.goal);
-    if (s) { s.classList.add('start'); var sg = s.querySelector('.glyph'); if (sg) sg.textContent = '♞'; s.removeAttribute('aria-disabled'); }
-    if (g) { g.classList.add('goal'); var gg = g.querySelector('.glyph'); if (gg) gg.textContent = '★'; g.removeAttribute('aria-disabled'); }
-    highlightKnightCandidates(km.current, km.blocked, new Set()); // maze allows revisits; visited set empty
+    }
+    for (const b of km.blocked){ squares.get(b)?.classList.add('blocked'); squares.get(b)?.setAttribute('aria-disabled','true'); }
+    squares.get(km.start)?.classList.add('start');
+    squares.get(km.start)?.querySelector('.glyph').textContent = '♞';
+    squares.get(km.goal)?.classList.add('goal');
+    squares.get(km.goal)?.querySelector('.glyph').textContent = '★';
+
+    highlightKnightCandidates(km.current, km.blocked, new Set());
     hintEl.textContent = 'Reach ★ using knight moves. Avoid striped squares.';
-    var path0 = bfsPath(km.current, km.goal, km.blocked);
-    extraA.textContent = 'Shortest: ' + (path0 ? path0.length : '—');
+    const path = bfsPath(km.current, km.goal, km.blocked);
+    extraA.textContent = 'Shortest: ' + (path ? path.length : '—');
     extraB.textContent = 'Steps: 0';
     updateMoves(0);
-    focusSquare(km.start);
+    updateProgressRing(path ? (1 - (path.length/30)) : 0);
   }
 
-  // Knight Lights init
+  // Knight Lights
+  const KN_DELTAS = [[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]];
+  function klToggleSetFor(coord){
+    const set = new Set([coord]);
+    const {f,r} = fromCoord(coord);
+    for (const [df,dr] of KN_DELTAS){
+      const nf=f+df, nr=r+dr;
+      if (nf<0||nf>7||nr<0||nr>7) continue;
+      set.add(toCoord(nf,nr));
+    }
+    return set;
+  }
   function initKnightLights(){
     kl = { lit:new Set(), history:[], scramble:new Set(), user:new Set(), remaining:new Set(), lastHint:null };
-    // scramble presses based on difficulty
     const pressCount = currentDifficulty==='Easy' ? 12 : currentDifficulty==='Medium' ? 20 : 32;
+    // seeded random for daily
+    let rRand = Math.random;
+    if (currentDaily){ rRand = mulberry32(dateSeed('KL|' + todayKey())); }
 
-    // Start from all-off; press random squares to scramble (guaranteed solvable)
+    // scramble
     let tries = 0;
     do{
       kl.lit.clear(); kl.scramble.clear();
       for (let i=0;i<pressCount;i++){
-        const idx = randInt(0,63);
+        const idx = Math.floor(rRand()*64);
         const f = idx%8, r = Math.floor(idx/8);
         const c = toCoord(f,r);
-        applyKLToggles(c, /*record=*/false); // mutate lit
-        // mark scramble vector (toggle parity)
+        applyKLToggles(c, false);
+        // toggle scramble vector parity
         if (kl.scramble.has(c)) kl.scramble.delete(c); else kl.scramble.add(c);
       }
       tries++;
     } while (kl.lit.size === 0 && tries < 5);
 
-    // visuals
-    squares.forEach(function(sq){ sq.classList.remove('lit','pathHint'); });
-    kl.lit.forEach(function(c){ const el = squares.get(c); if (el) el.classList.add('lit'); });
-
-    kl.remaining = new Set(kl.scramble); // starts as scramble vector
-    hintEl.textContent = 'Turn all lights off. Hint will show one square from a solution.';
+    for (const [,sq] of squares){ sq.classList.remove('lit','pathHint'); }
+    kl.lit.forEach(c=> squares.get(c)?.classList.add('lit'));
+    kl.remaining = new Set(kl.scramble);
+    hintEl.textContent = 'Turn all lights off. Hint shows a square from a solution.';
     extraA.textContent = 'Lights on: ' + kl.lit.size + '/64';
     extraB.textContent = '';
     updateMoves(0);
-    focusSquare('e4');
+    updateProgressRing((64 - kl.lit.size)/64);
+  }
+  function applyKLToggles(coord, record=true){
+    const flip = klToggleSetFor(coord);
+    flip.forEach(c=>{
+      if (kl.lit.has(c)) kl.lit.delete(c); else kl.lit.add(c);
+      squares.get(c)?.classList.toggle('lit');
+    });
+    if (record){
+      kl.history.push(coord);
+      if (kl.user.has(coord)) kl.user.delete(coord); else kl.user.add(coord);
+      if (kl.remaining.has(coord)) kl.remaining.delete(coord); else kl.remaining.add(coord);
+      extraA.textContent = 'Lights on: ' + kl.lit.size + '/64';
+      updateProgressRing((64 - kl.lit.size)/64);
+    }
+  }
+  function applyKLPress(coord){
+    applyKLToggles(coord, true);
+    updateMoves(moves+1);
+    beep(520, 0.05, 'square', 0.015);
+    haptic(10);
+    if (kl.lit.size === 0){
+      hintEl.textContent = 'All lights off — brilliant!';
+      celebrateWin(moves);
+      maybeUnlockTheme('emerald'); // lights threshold
+      if (partyRun.active) nextPartyStage(moves);
+    } else if (kl.lit.size <= 3){
+      hintEl.innerHTML = `Only <strong>${kl.lit.size}</strong> lights left — keep going!`;
+    }
   }
 
+  // Click handlers
   function onSquareClick(e){
     const sq = e.currentTarget;
     const f = parseInt(sq.dataset.f,10), r = parseInt(sq.dataset.r,10);
     const coord = sq.dataset.coord;
+    idleReset();
+
     if (mode === 'findKing') return onFindKingClick(sq, f, r, coord);
     if (mode === 'knightTour') return onKnightTourClick(sq, f, r, coord);
     if (mode === 'nQueens') return onNQueensClick(sq, f, r, coord);
@@ -835,40 +1219,66 @@
     if (mode === 'knightLights') return onKnightLightsClick(coord);
   }
 
-  // Mode handlers
+  // Hover peeks
+  let hoverTimeout = null;
+  function onSquareHover(e){
+    const coord = e.currentTarget.dataset.coord;
+    if (mode === 'nQueens' && settings.peeksQueens){
+      const rays = queenRays(coord);
+      for (const c of rays){ squares.get(c)?.classList.add('peek'); }
+      hoverTimeout = setTimeout(()=> {
+        for (const c of rays){ squares.get(c)?.classList.remove('peek'); }
+      }, 600);
+    } else if (mode === 'knightMaze' && settings.explainsB){
+      const path = bfsPath(km.current, km.goal, km.blocked) || [];
+      const next = path[0];
+      if (next){ squares.get(next)?.classList.add('pathHint'); hoverTimeout = setTimeout(()=> squares.get(next)?.classList.remove('pathHint'), 800); }
+    }
+  }
+  function onSquareUnhover(){
+    if (hoverTimeout){ clearTimeout(hoverTimeout); hoverTimeout = null; }
+    for (const [,el] of squares) el.classList.remove('peek');
+  }
+
+  // Mode-specific handlers
   function onFindKingClick(sq, f, r, coord){
     if (fkFound) return;
     if (sq.classList.contains('clicked')) return;
 
     sq.classList.add('clicked');
     updateMoves(moves+1);
+    beep(600, 0.03, 'sine', 0.015);
 
     if (gifts.has(coord)){
       sq.classList.add('gift');
-      var g = sq.querySelector('.glyph'); if (g) g.textContent = '🎁';
+      sq.querySelector('.glyph').textContent = '🎁';
       appendGift('🎁 ' + gifts.get(coord));
       giftCountEl.textContent = String(++giftFoundCount);
+      haptic(10);
     }
 
     if (coord === king.coord){
       sq.classList.add('win');
-      var gl = sq.querySelector('.glyph'); if (gl) gl.textContent = '♚';
-      hintEl.innerHTML = 'Checkmate! You found the king in <strong>' + moves + '</strong> moves.';
+      sq.querySelector('.glyph').textContent = '♚';
+      const timeSec = ((performance.now()-startTime)/1000).toFixed(1);
+      hintEl.innerHTML = `Checkmate! You found the king in <strong>${moves}</strong> moves (${timeSec}s).`;
       fkFound = true;
       celebrateWin(moves);
+      if (partyRun.active) nextPartyStage(moves);
       return;
     }
 
-    const h = kingHint(f, r, king.f, king.r);
-    const fever = h.d <= 2 ? 'hot' : h.d <= 4 ? 'warm' : 'cold';
-    hintEl.innerHTML = 'Hint: the king is <span class="' + fever + '">' + h.d + '</span> king-moves away ' + (h.arrow ? '('+h.arrow+' '+h.dir+')' : '') + '.';
+    const { d, dir, arrow } = kingHint(f, r, king.f, king.r);
+    const fever = d <= 2 ? 'hot' : d <= 4 ? 'warm' : 'cold';
+    const dynamic = d<=2 ? '🔥 Very hot!' : d<=4 ? 'Getting warm…' : 'Brr, colder.';
+    hintEl.innerHTML = `${dynamic} The king is <span class="${fever}">${d}</span> king-moves away ${arrow ? '('+arrow+' '+dir+')' : ''}.`;
   }
   function kingHint(f, r, kf, kr){
     const dx = kf - f, dy = kr - r;
     const d = Math.max(Math.abs(dx), Math.abs(dy));
     const dir = dirName(dx, dy);
     const arrow = dirArrow(dx, dy);
-    return { d: d, dir: dir, arrow: arrow };
+    return { d, dir, arrow };
   }
   function dirName(dx, dy){
     const vert = dy === 0 ? '' : (dy < 0 ? 'N' : 'S');
@@ -884,20 +1294,20 @@
     const here = coord;
 
     if (ktPath.length === 0){
-      // starting square
       ktPath.push(here);
       ktVisited[r][f] = true;
       setGlyph(here, '♞');
       highlightKnightCandidates(here, new Set(), visitedSet());
       extraA.textContent = 'Visited: 1/64';
       updateMoves(0);
+      updateProgressRing(1/64);
       return;
     }
 
     const last = ktPath[ktPath.length-1];
     const valid = isKnightMove(last, here) && !visitedSet().has(here);
     if (!valid){
-      shake(sq);
+      shake(sq); beep(300, 0.05, 'sawtooth', 0.012); haptic(20);
       return;
     }
 
@@ -908,6 +1318,7 @@
     ktVisited[r][f] = true;
     updateMoves(ktPath.length-1);
     extraA.textContent = 'Visited: ' + ktPath.length + '/64';
+    updateProgressRing(ktPath.length/64);
 
     // highlight next candidates
     highlightKnightCandidates(here, new Set(), visitedSet());
@@ -915,43 +1326,39 @@
     if (ktPath.length === 64){
       hintEl.textContent = 'Perfect tour! All 64 squares visited!';
       celebrateWin(ktPath.length-1);
+      maybeUnlockTheme('gold');
+      if (partyRun.active) nextPartyStage(ktPath.length-1);
     } else {
       const cand = knightCandidates(here, new Set(), visitedSet());
       extraB.textContent = cand.length ? ('Next moves: ' + cand.length) : 'Dead end';
     }
   }
-  function visitedSet(){ const s = new Set(); for (let i=0;i<ktPath.length;i++) s.add(ktPath[i]); return s; }
-  function setGlyph(coord, text){ const el = squares.get(coord); if (el){ var g = el.querySelector('.glyph'); if (g) g.textContent = text; } }
-  function setStepNumber(coord, n){ const el = squares.get(coord); if (el){ var g = el.querySelector('.glyph'); if (g) g.textContent = n; } }
+  function visitedSet(){ const s = new Set(); for (const c of ktPath) s.add(c); return s; }
+  function setGlyph(coord, text){ const el = squares.get(coord); if (el) el.querySelector('.glyph').textContent = text; }
+  function setStepNumber(coord, n){ const el = squares.get(coord); if (el) el.querySelector('.glyph').textContent = n; }
   function isKnightMove(a, b){
     const A = fromCoord(a), B = fromCoord(b);
     const dx = Math.abs(A.f - B.f), dy = Math.abs(A.r - B.r);
     return (dx===1 && dy===2) || (dx===2 && dy===1);
   }
-  function knightCandidates(fromCoordStr, blockedSet, visited){
-    if (!visited) visited = new Set();
-    const pos = fromCoord(fromCoordStr);
+  function knightCandidates(fromCoordStr, blockedSet, visited = new Set()){
+    const {f, r} = fromCoord(fromCoordStr);
+    const deltas = KN_DELTAS;
     const out = [];
-    for (let i=0;i<KN_DELTAS.length;i++){
-      const df = KN_DELTAS[i][0], dr = KN_DELTAS[i][1];
-      const nf=pos.f+df, nr=pos.r+dr;
+    for (const [df,dr] of deltas){
+      const nf=f+df, nr=r+dr;
       if (nf<0||nf>7||nr<0||nr>7) continue;
       const c = toCoord(nf, nr);
-      if (blockedSet && blockedSet.has(c)) continue;
+      if (blockedSet?.has(c)) continue;
       if (mode === 'knightTour' && visited.has(c)) continue; // only Tour forbids revisits
       out.push(c);
     }
     return out;
   }
-  function highlightKnightCandidates(from, blockedSet, visited){
-    if (!visited) visited = new Set();
-    squares.forEach(function(sq){ sq.classList.remove('candidate','pathHint'); });
+  function highlightKnightCandidates(from, blockedSet, visited = new Set()){
+    for (const [,sq] of squares){ sq.classList.remove('candidate','pathHint'); }
     if (!from) return;
-    const cands = knightCandidates(from, blockedSet, visited);
-    for (let i=0;i<cands.length;i++){
-      const el = squares.get(cands[i]);
-      if (el) el.classList.add('candidate');
-    }
+    for (const c of knightCandidates(from, blockedSet, visited)){ squares.get(c)?.classList.add('candidate'); }
   }
 
   function onNQueensClick(sq, f, r, coord){
@@ -966,48 +1373,46 @@
     }
     updateQueensVisuals();
     extraA.textContent = 'Queens: ' + queens.size + '/8';
+    updateProgressRing(queens.size/8);
 
     const conflicts = queenConflicts();
     extraB.textContent = 'Conflicts: ' + conflicts;
     if (queens.size === 8 && conflicts === 0){
       hintEl.textContent = '8 queens placed without conflict — nicely done!';
       celebrateWin(moves);
+      maybeUnlockTheme('royal');
+      if (partyRun.active) nextPartyStage(moves);
     }
   }
   function queenConflicts(){
     let conflicts = 0;
-    squares.forEach(function(sq){ sq.classList.remove('threat','conflict'); });
-    const qArr = Array.from(queens);
+    for (const [,sq] of squares){ sq.classList.remove('threat','conflict'); }
+    const qArr = [...queens];
     const attackedBy = new Map();
-    for (let i=0;i<qArr.length;i++){
-      const qc = qArr[i];
+    for (const qc of qArr){
       const rays = queenRays(qc);
-      for (let j=0;j<rays.length;j++){
-        const c = rays[j];
+      for (const c of rays){
         attackedBy.set(c, (attackedBy.get(c)||0)+1);
       }
     }
-    for (let i=0;i<qArr.length;i++){
-      const qc = qArr[i];
+    for (const qc of qArr){
       const rays = queenRays(qc);
-      let isHit = false;
-      for (let j=0;j<rays.length;j++){
-        if (queens.has(rays[j])){ isHit = true; break; }
-      }
-      if (isHit){ const el = squares.get(qc); if (el) el.classList.add('conflict'); conflicts++; }
+      const isHit = rays.some(c => queens.has(c));
+      if (isHit){ squares.get(qc)?.classList.add('conflict'); conflicts++; }
     }
-    attackedBy.forEach(function(count, c){
-      if (!queens.has(c)){ const el = squares.get(c); if (el) el.classList.add('threat'); }
-    });
+    if (settings.explainsA){
+      for (const [c,count] of attackedBy){
+        if (!queens.has(c)) squares.get(c)?.classList.add('threat');
+      }
+    }
     return conflicts;
   }
   function queenRays(coord){
-    const pos = fromCoord(coord);
+    const {f,r} = fromCoord(coord);
     const dirs = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
     const out = [];
-    for (let i=0;i<dirs.length;i++){
-      const df = dirs[i][0], dr = dirs[i][1];
-      let nf=pos.f+df, nr=pos.r+dr;
+    for (const [df,dr] of dirs){
+      let nf=f+df, nr=r+dr;
       while (nf>=0&&nf<8&&nr>=0&&nr<8){
         out.push(toCoord(nf,nr));
         nf+=df; nr+=dr;
@@ -1024,76 +1429,42 @@
     if (km.blocked.has(coord)) return;
     if (!isKnightMove(km.current, coord)) return;
 
+    // undo rewind animation when moving (forward: hop)
+    const curEl = squares.get(km.current);
+    curEl?.animate([{ transform:'translateY(0)' },{ transform:'translateY(-6px)' },{ transform:'translateY(0)' }], { duration: 120, easing:'ease-out' });
+
     // clear old knight glyph if not start
-    if (km.current !== km.start){
-      var prev = squares.get(km.current);
-      if (prev){ var pg = prev.querySelector('.glyph'); if (pg) pg.textContent = ''; }
-    }
+    if (km.current !== km.start){ squares.get(km.current)?.querySelector('.glyph').textContent = ''; }
 
     km.current = coord;
     km.steps++; km.pathHistory.push(coord);
     updateMoves(km.steps);
     extraB.textContent = 'Steps: ' + km.steps;
 
-    // redraw glyphs for start, current, goal
-    var sEl = squares.get(km.start);
-    if (sEl){ sEl.classList.add('start'); var sg = sEl.querySelector('.glyph'); if (sg) sg.textContent = '♞'; }
-    var gEl = squares.get(km.goal);
-    if (gEl){ gEl.classList.add('goal'); var gg = gEl.querySelector('.glyph'); if (gg) gg.textContent = '★'; }
-    var cEl = squares.get(km.current);
-    if (cEl){ var cg = cEl.querySelector('.glyph'); if (cg) cg.textContent = '♞'; }
+    squares.get(km.start)?.classList.add('start');
+    squares.get(km.start)?.querySelector('.glyph').textContent = '♞';
+    squares.get(km.goal)?.classList.add('goal');
+    squares.get(km.goal)?.querySelector('.glyph').textContent = '★';
+    squares.get(km.current)?.querySelector('.glyph').textContent = '♞';
 
-    squares.forEach(function(el){ el.classList.remove('pathHint'); });
+    for (const [,el] of squares) el.classList.remove('pathHint');
     highlightKnightCandidates(km.current, km.blocked, new Set());
 
     const path = bfsPath(km.current, km.goal, km.blocked);
     extraA.textContent = 'Shortest: ' + (path ? path.length : '—');
+    updateProgressRing(path ? (1 - Math.min(1, path.length/20)) : 0);
 
     if (coord === km.goal){
-      hintEl.textContent = 'Made it! You reached ★ in ' + km.steps + ' steps.';
+      const timeSec = ((performance.now()-startTime)/1000).toFixed(1);
+      hintEl.textContent = `Made it! You reached ★ in ${km.steps} steps (${timeSec}s).`;
       celebrateWin(km.steps);
+      if (partyRun.active) nextPartyStage(km.steps);
     }
   }
 
   // Knight Lights handler
   function onKnightLightsClick(coord){
-    // apply press
     applyKLPress(coord);
-    if (kl.lastHint){ const el = squares.get(kl.lastHint); if (el) el.classList.remove('pathHint'); kl.lastHint = null; }
-
-    if (kl.lit.size === 0){
-      hintEl.textContent = 'All lights off — brilliant!';
-      celebrateWin(moves);
-    }
-  }
-
-  // Knight Lights helpers
-  function klToggleSetFor(coord){
-    const set = new Set([coord]);
-    const nei = KN_NEI.get(coord) || [];
-    for (let i=0;i<nei.length;i++) set.add(nei[i]);
-    return set;
-  }
-  function applyKLToggles(coord, record=true){
-    // flip self + neighbors in kl.lit
-    const flip = klToggleSetFor(coord);
-    flip.forEach(function(c){
-      if (kl.lit.has(c)) kl.lit.delete(c);
-      else kl.lit.add(c);
-      const el = squares.get(c);
-      if (el) el.classList.toggle('lit');
-    });
-    if (record){
-      kl.history.push(coord);
-      // update user vector + remaining = scramble XOR user
-      if (kl.user.has(coord)) kl.user.delete(coord); else kl.user.add(coord);
-      if (kl.remaining.has(coord)) kl.remaining.delete(coord); else kl.remaining.add(coord);
-    }
-    extraA.textContent = 'Lights on: ' + kl.lit.size + '/64';
-  }
-  function applyKLPress(coord){
-    applyKLToggles(coord, true);
-    updateMoves(moves+1);
   }
 
   // BFS for knight maze hint + generation (returns [nextStep,...,goal])
@@ -1104,9 +1475,7 @@
     const prev = new Map();
     while (q.length){
       const cur = q.shift();
-      const nexts = knightCandidates(cur, blockedSet, new Set());
-      for (let i=0;i<nexts.length;i++){
-        const nxt = nexts[i];
+      for (const nxt of knightCandidates(cur, blockedSet, new Set())){
         if (seen.has(nxt)) continue;
         seen.add(nxt);
         prev.set(nxt, cur);
@@ -1137,65 +1506,187 @@
     if (cur === undefined || score < cur){
       bestMap[key] = score;
       bestEl.textContent = String(score);
-      try{ localStorage.setItem('bdayChessBestMap', JSON.stringify(bestMap)); }catch(e){}
+      localStorage.setItem('bdayChessBestMap', JSON.stringify(bestMap));
+      // reactive header
+      nameDisplay.classList.add('shimmer');
+      setTimeout(()=> nameDisplay.classList.remove('shimmer'), 1600);
+      // medal hint
+      if (cur !== undefined){
+        const delta = ((cur - score)/cur);
+        if (delta >= 0.2) showToast('🥇 Huge PB!');
+        else if (delta >= 0.1) showToast('🥈 Nice PB!');
+        else if (delta >= 0.05) showToast('🥉 PB!');
+      }
     }
   }
   function celebrateWin(score){
     boardCard.classList.add('won');
-    nameDisplay.classList.add('shimmer');
-    setTimeout(function(){ nameDisplay.classList.remove('shimmer'); }, 1600);
-    confettiBurst(120);
+    confettiBurst(settings.confetti.density + (score <= (bestMap[bestKey()]||9999) ? 30 : 0));
     updateBestIfBetter(score);
+    // Leaderboard prompt
+    const timeMs = performance.now() - startTime;
+    const initials = maybePromptInitials();
+    recordLeaderboard(bestKey(), score, timeMs, initials);
+    renderLeaderboard();
+    // Unlock achievements (simple examples)
+    maybeUnlock('noHintHero', !usedHint, 'No‑Hint Hero', 'Win without using Hint');
+    const durSec = timeMs/1000;
+    maybeUnlock('lightning', durSec < 30, 'Lightning Hands', 'Win in under 30 seconds');
   }
 
-  function appendGift(text){
-    const item = document.createElement('div');
-    item.className = 'gift-item';
-    item.textContent = text;
-    if (giftLog.firstChild) giftLog.insertBefore(item, giftLog.firstChild);
-    else giftLog.appendChild(item);
-    pulse(item);
+  function maybePromptInitials(){
+    const saved = localStorage.getItem('bdayChessInitials') || '';
+    const init = prompt('Enter initials for the leaderboard (3 letters):', saved || 'YOU');
+    if (!init) return saved || 'YOU';
+    const clean = init.toUpperCase().slice(0,3).replace(/[^A-Z]/g,'X');
+    localStorage.setItem('bdayChessInitials', clean);
+    return clean;
+  }
+
+  function recordLeaderboard(key, score, timeMs, initials = (localStorage.getItem('bdayChessInitials')||'YOU')){
+    const lb = JSON.parse(localStorage.getItem('bdayChessLB') || '{}');
+    const arr = lb[key] || [];
+    arr.push({ initials, score, timeMs, date: new Date().toISOString() });
+    arr.sort((a,b)=> a.score - b.score || a.timeMs - b.timeMs);
+    lb[key] = arr.slice(0,5);
+    localStorage.setItem('bdayChessLB', JSON.stringify(lb));
+    leaderboards = lb;
+  }
+
+  function renderLeaderboard(){
+    const lb = JSON.parse(localStorage.getItem('bdayChessLB') || '{}');
+    leaderboards = lb;
+    const curKey = bestKey();
+    const arr = lb[curKey] || [];
+    let html = `<div style="margin-bottom:8px">Mode: <strong>${mode}</strong> | Difficulty: <strong>${currentDifficulty}</strong> ${currentDaily?'| Daily':''}</div>`;
+    if (!arr.length) html += '<div>No scores yet. Be the first!</div>';
+    else{
+      html += '<table style="width:100%; border-collapse: collapse; font-variant-numeric: tabular-nums;">';
+      html += '<tr style="opacity:.8"><th style="text-align:left">#</th><th style="text-align:left">Initials</th><th style="text-align:right">Score</th><th style="text-align:right">Time</th><th style="text-align:left">Date</th></tr>';
+      arr.forEach((e,i)=>{
+        html += `<tr><td>${i+1}</td><td>${e.initials}</td><td style="text-align:right">${e.score}</td><td style="text-align:right">${(e.timeMs/1000).toFixed(1)}s</td><td>${new Date(e.date).toLocaleDateString()}</td></tr>`;
+      });
+      html += '</table>';
+    }
+    leaderContent.innerHTML = html;
+  }
+
+  // Achievements
+  function maybeUnlock(id, cond, title, desc){
+    const store = JSON.parse(localStorage.getItem('bdayChessAch') || '{}');
+    achievements = store;
+    if (cond && !store[id]){
+      store[id] = { title, desc, unlockedAt: new Date().toISOString() };
+      localStorage.setItem('bdayChessAch', JSON.stringify(store));
+      showToast('🏆 ' + title);
+      renderAchievements();
+    }
+  }
+  function maybeUnlockTheme(themeId){
+    const idx = allThemes.findIndex(t => t.id === themeId);
+    if (idx>=0){
+      allThemes[idx].locked = false;
+      showToast('🎨 Theme unlocked: ' + allThemes[idx].name);
+    }
+  }
+  function renderAchievements(){
+    const store = JSON.parse(localStorage.getItem('bdayChessAch') || '{}');
+    achievements = store;
+    const keys = Object.keys(store);
+    if (!keys.length){ achContent.innerHTML = 'No achievements yet. Go get some!'; return; }
+    let html = '<ul style="margin:0; padding-left:18px">';
+    for (const id of keys){
+      const a = store[id];
+      html += `<li><strong>${a.title}</strong> — ${a.desc || ''} <span style="opacity:.7">(${new Date(a.unlockedAt).toLocaleString()})</span></li>`;
+    }
+    html += '</ul>';
+    achContent.innerHTML = html;
+  }
+
+  // Share
+  function currentShareText(score){
+    const nm = (localStorage.getItem('bdayChessName')||'Friend');
+    return `${nm} solved ${mode} (${currentDifficulty}${currentDaily? ' • Daily':''}) in ${score} moves! 🎉 Play: ${location.href}`;
+  }
+  function openShare(score){
+    const text = currentShareText(score);
+    shareText.value = text;
+    generateShareImage(text);
+    openModal(shareModal);
+  }
+  function generateShareImage(text){
+    const cv = shareCanvas;
+    const ctx = cv.getContext('2d');
+    const w = cv.width, h = cv.height;
+    // background
+    const grad = ctx.createLinearGradient(0,0,w,h);
+    grad.addColorStop(0,'#111826'); grad.addColorStop(1,'#0b0f17');
+    ctx.fillStyle = grad; ctx.fillRect(0,0,w,h);
+    ctx.fillStyle = '#ffd54a';
+    ctx.font = 'bold 36px system-ui';
+    ctx.fillText('Birthday Chess Arcade', 28, 60);
+    ctx.fillStyle = '#e8f1ff';
+    ctx.font = '24px system-ui';
+    ctx.fillText(`${mode} • ${currentDifficulty}${currentDaily?' • Daily':''}`, 28, 100);
+    ctx.font = '20px system-ui';
+    wrapText(ctx, text, 28, 150, w-56, 26);
+    // confetti sprinkle
+    const pieces = settings.confetti.pieces;
+    ctx.font = '28px system-ui';
+    for (let i=0;i<30;i++){
+      const p = pieces[randInt(0, pieces.length-1)];
+      const x = randInt(0,w-28), y = randInt(140,h-28);
+      ctx.globalAlpha = 0.15 + Math.random()*0.35;
+      ctx.fillText(p, x, y);
+    }
+    ctx.globalAlpha = 1;
+  }
+  function wrapText(ctx, text, x, y, maxWidth, lineHeight){
+    const words = text.split(' ');
+    let line = '';
+    for (let n = 0; n < words.length; n++) {
+      const testLine = line + words[n] + ' ';
+      const metrics = ctx.measureText(testLine);
+      const testWidth = metrics.width;
+      if (testWidth > maxWidth && n > 0) {
+        ctx.fillText(line, x, y);
+        line = words[n] + ' ';
+        y += lineHeight;
+      } else {
+        line = testLine;
+      }
+    }
+    ctx.fillText(line, x, y);
   }
 
   // Buttons
-  homeBtn.addEventListener('click', ()=>{
-    setView('home');
-    hintEl.textContent = 'Choose a difficulty to see the games.';
-  });
-
-  saveNameBtn.addEventListener('click', function(){
+  saveNameBtn.addEventListener('click', ()=>{
     const v = (nameInput.value || '').trim();
     if (!v) return;
     nameDisplay.textContent = v;
-    try{ localStorage.setItem('bdayChessName', v); }catch(e){}
+    localStorage.setItem('bdayChessName', v);
     pulse(nameDisplay);
   });
-  nameInput.addEventListener('keydown', function(e){
+  nameInput.addEventListener('keydown', (e)=>{
     if (e.key === 'Enter'){
       saveNameBtn.click();
-      if (boardEl && boardEl.focus) boardEl.focus();
+      boardEl.focus();
     }
   });
-  restartBtn.addEventListener('click', function(){
+
+  homeBtn.addEventListener('click', ()=>{ setView('home'); });
+  restartBtn.addEventListener('click', ()=>{
     clearBoardVisuals();
     moves = 0; updateMoves();
-    if (mode === 'findKing'){
-      giftLog.innerHTML = '';
-      giftFoundCount = 0;
-      giftCountEl.textContent = '0';
-      fkFound = false;
-      initFindKing();
-    } else if (mode === 'knightTour'){
-      initKnightTour();
-    } else if (mode === 'nQueens'){
-      initNQueens();
-    } else if (mode === 'knightMaze'){
-      initKnightMaze();
-    } else if (mode === 'knightLights'){
-      initKnightLights();
-    }
+    if (mode === 'findKing'){ initFindKing(); }
+    else if (mode === 'knightTour'){ initKnightTour(); }
+    else if (mode === 'nQueens'){ initNQueens(); }
+    else if (mode === 'knightMaze'){ initKnightMaze(); }
+    else if (mode === 'knightLights'){ initKnightLights(); }
+    showToast('Restarted');
   });
-  undoBtn.addEventListener('click', function(){
+  undoBtn.addEventListener('click', ()=>{
+    usedUndo = true;
     if (mode === 'knightTour'){
       if (ktPath.length <= 1){
         const start = ktPath.pop();
@@ -1210,7 +1701,10 @@
       }
       const cur = ktPath.pop();
       const pc = fromCoord(cur);
-      setGlyph(cur,'');
+      // rewind anim
+      const el = squares.get(cur);
+      el?.animate([{ opacity:1 },{ opacity:0 }], { duration: 140, easing:'ease-out' });
+      setTimeout(()=> { setGlyph(cur,''); }, 120);
       ktVisited[pc.r][pc.f] = false;
       const last = ktPath[ktPath.length-1];
       setGlyph(last,'♞');
@@ -1221,7 +1715,9 @@
     } else if (mode === 'nQueens'){
       const last = queenStack.pop();
       if (last){
-        queens.delete(last); setGlyph(last,''); const el = squares.get(last); if (el) el.classList.remove('queen','conflict');
+        const el = squares.get(last);
+        el?.animate([{ transform:'scale(1)' },{ transform:'scale(0.7)' },{ transform:'scale(1)' }], { duration: 160 });
+        queens.delete(last); setGlyph(last,''); squares.get(last)?.classList.remove('queen','conflict');
         updateQueensVisuals();
         extraA.textContent = 'Queens: ' + queens.size + '/8';
         extraB.textContent = 'Conflicts: ' + queenConflicts();
@@ -1229,7 +1725,9 @@
     } else if (mode === 'knightMaze'){
       if (km.pathHistory.length > 1){
         const cur = km.pathHistory.pop();
-        if (cur !== km.goal) setGlyph(cur,''); // clear any stray glyph
+        const el = squares.get(cur);
+        el?.animate([{ transform:'translateY(0)' },{ transform:'translateY(-8px)' },{ transform:'translateY(0)' }], { duration: 140, easing:'ease-out' });
+        if (cur !== km.goal) setGlyph(cur,'');
         km.current = km.pathHistory[km.pathHistory.length-1];
         km.steps = Math.max(0, km.steps-1);
         setGlyph(km.current, '♞');
@@ -1237,106 +1735,173 @@
         updateMoves(km.steps);
         extraB.textContent = 'Steps: ' + km.steps;
         highlightKnightCandidates(km.current, km.blocked, new Set());
-        squares.forEach(function(el){ el.classList.remove('pathHint'); });
+        for (const [,el2] of squares) el2.classList.remove('pathHint');
         const path = bfsPath(km.current, km.goal, km.blocked);
         extraA.textContent = 'Shortest: ' + (path ? path.length : '—');
       }
     } else if (mode === 'knightLights'){
       if (kl.history.length){
         const last = kl.history.pop();
-        // reverse press: same toggles, but revert user+remaining tracking
-        // We manually reverse user+remaining then call toggles without record
+        // reverse user+remaining
         if (kl.user.has(last)) kl.user.delete(last); else kl.user.add(last);
         if (kl.remaining.has(last)) kl.remaining.delete(last); else kl.remaining.add(last);
+        // toggle visuals without recording
         applyKLToggles(last, false);
         updateMoves(Math.max(0, moves-1));
       }
     }
+    haptic([5,40,5]);
   });
-  hintBtn.addEventListener('click', function(){
+  hintBtn.addEventListener('click', ()=>{
+    usedHint = true;
     if (mode === 'knightTour'){
       if (ktPath.length === 0){ hintEl.textContent = 'Pick a starting square first.'; return; }
       const cur = ktPath[ktPath.length-1];
       const cands = knightCandidates(cur, new Set(), visitedSet());
       if (cands.length === 0){ hintEl.textContent = 'No candidates — undo to backtrack.'; return; }
-      // Warnsdorff: choose move with minimal onward degree
+      // Warnsdorff
       let bestC = null, bestDeg = 99;
-      for (let i=0;i<cands.length;i++){
-        const c = cands[i];
-        const deg = knightCandidates(c, new Set(), new Set(Array.from(visitedSet()).concat([c]))).length;
+      for (const c of cands){
+        const deg = knightCandidates(c, new Set(), new Set([...visitedSet(), c])).length;
         if (deg < bestDeg){ bestDeg = deg; bestC = c; }
       }
-      squares.forEach(function(el){ el.classList.remove('pathHint'); });
-      if (bestC){ const el = squares.get(bestC); if (el) el.classList.add('pathHint'); hintEl.textContent = 'Hint: try the dashed square (low-degree move).'; }
+      for (const [,el] of squares) el.classList.remove('pathHint');
+      if (bestC){ squares.get(bestC)?.classList.add('pathHint'); hintEl.textContent = 'Hint: try the dashed square (low-degree move).'; }
       return;
     } else if (mode === 'knightMaze'){
-      squares.forEach(function(el){ el.classList.remove('pathHint'); });
+      for (const [,el] of squares) el.classList.remove('pathHint');
       const path = bfsPath(km.current, km.goal, km.blocked);
       if (!path){ hintEl.textContent = 'No path? Restart for a new maze.'; return; }
       const next = path[0];
-      const el = squares.get(next);
-      if (el) el.classList.add('pathHint');
+      squares.get(next)?.classList.add('pathHint');
       hintEl.textContent = 'Hint: dashed square is on a shortest path.';
       return;
     } else if (mode === 'knightLights'){
-      // choose from remaining vector; if empty, pick a square that reduces lights most
       if (kl.lastHint){ const el = squares.get(kl.lastHint); if (el) el.classList.remove('pathHint'); kl.lastHint = null; }
       let pick = null;
       if (kl.remaining.size){
         pick = kl.remaining.values().next().value;
       } else {
-        // fallback: greedily minimize lights
+        // greedy
         let best=null, bestCount=999;
-        squares.forEach((_, c)=>{
+        for (const [c] of squares){
           const flip = klToggleSetFor(c);
           let count = kl.lit.size;
           flip.forEach(cc=>{ count += kl.lit.has(cc) ? -1 : 1; });
           if (count < bestCount){ bestCount = count; best = c; }
-        });
+        }
         pick = best;
       }
       if (pick){
-        const el = squares.get(pick);
-        if (el){ el.classList.add('pathHint'); kl.lastHint = pick; hintEl.textContent = 'Hint: dashed square is part of a solution.'; }
+        squares.get(pick)?.classList.add('pathHint');
+        hintEl.textContent = 'Hint: dashed square is part of a solution.';
+        kl.lastHint = pick;
       }
+      return;
     }
   });
-  themeBtn.addEventListener('click', function(){
-    themeIndex = (themeIndex + 1) % themes.length;
-    applyTheme(themeIndex);
+  themeBtn.addEventListener('click', ()=>{
+    // cycle through themes; skip locked unless unlocked
+    let tries = 0;
+    do{
+      themeIndex = (themeIndex + 1) % allThemes.length;
+      tries++;
+    } while (allThemes[themeIndex].locked && tries < allThemes.length+1);
+    applyThemeByIndex(themeIndex);
   });
-  partyBtn.addEventListener('click', function(){ confettiBurst(100); });
-  gameSelect.addEventListener('change', function(e){ switchMode(e.target.value); });
+  partyBtn.addEventListener('click', ()=> confettiBurst(settings.confetti.density));
 
-  // Keyboard shortcuts + grid navigation
-  document.addEventListener('keydown', function(e){
-    const t = e.target;
-    const isTyping = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
-    if (isTyping) return;
-
-    const k = (e.key || '').toLowerCase();
-    if (k === 'h'){ if (!hintBtn.classList.contains('hide')) { hintBtn.click(); e.preventDefault(); } return; }
-    if (k === 'u'){ if (!undoBtn.classList.contains('hide')) { undoBtn.click(); e.preventDefault(); } return; }
-    if (k === 'r'){ if (!restartBtn.classList.contains('hide')) { restartBtn.click(); e.preventDefault(); } return; }
-    if (k === 't'){ themeBtn.click(); e.preventDefault(); return; }
-    if (k === 'p'){ partyBtn.click(); e.preventDefault(); return; }
-
-    const active = document.activeElement;
-    const onBoard = (active && boardEl.contains(active)) || active === document.body;
-    if (!onBoard) return;
-
-    if (e.key === 'ArrowUp'){ moveFocusBy(0,-1); e.preventDefault(); }
-    else if (e.key === 'ArrowDown'){ moveFocusBy(0,1); e.preventDefault(); }
-    else if (e.key === 'ArrowLeft'){ moveFocusBy(-1,0); e.preventDefault(); }
-    else if (e.key === 'ArrowRight'){ moveFocusBy(1,0); e.preventDefault(); }
-    else if (e.key === 'Enter' || e.key === ' '){ clickFocusedSquare(); e.preventDefault(); }
+  dailyBtn.addEventListener('click', ()=>{
+    currentDaily = !currentDaily;
+    dailyBadge.classList.toggle('hide', !currentDaily);
+    if (!homeView.classList.contains('hide')){
+      hintEl.textContent = currentDaily ? 'Daily mode active — play today’s puzzles!' : 'Daily mode off.';
+    } else {
+      switchMode(mode);
+    }
   });
+
+  zenBtn.addEventListener('click', ()=>{
+    settings.zen = !settings.zen;
+    document.documentElement.classList.toggle('zen', settings.zen);
+    zenBtn.classList.toggle('active', settings.zen);
+    showToast(settings.zen ? 'Zen on' : 'Zen off');
+  });
+  sfxBtn.addEventListener('click', ()=>{
+    settings.sfx = !settings.sfx;
+    sfxBtn.classList.toggle('active', settings.sfx);
+    showToast(settings.sfx ? 'SFX on' : 'SFX off');
+  });
+  hapticsBtn.addEventListener('click', ()=>{
+    settings.haptics = !settings.haptics;
+    hapticsBtn.classList.toggle('active', settings.haptics);
+    showToast(settings.haptics ? 'Haptics on' : 'Haptics off');
+  });
+
+  leaderBtn.addEventListener('click', ()=>{
+    renderLeaderboard();
+    openModal(leaderModal);
+  });
+  confettiBtn.addEventListener('click', ()=>{
+    const cfg = settings.confetti;
+    confettiPiecesInput.value = cfg.pieces.join(',');
+    confettiDensityInput.value = cfg.density;
+    confettiColorMode.value = cfg.colorMode;
+    openModal(confettiModal);
+  });
+  confettiTest.addEventListener('click', ()=> confettiBurst(parseInt(confettiDensityInput.value,10) || 100));
+  confettiSave.addEventListener('click', ()=>{
+    settings.confetti.pieces = (confettiPiecesInput.value || '♔,♕,★,🎂').split(',').map(s=>s.trim()).filter(Boolean);
+    settings.confetti.density = parseInt(confettiDensityInput.value, 10) || 100;
+    settings.confetti.colorMode = confettiColorMode.value || 'theme';
+    showToast('Confetti saved');
+    closeModal(confettiModal);
+  });
+
+  // Share actions (enabled after wins; but you can open anytime)
+  shareBtn.addEventListener('click', ()=> openShare(moves));
+  shareImgBtn.addEventListener('click', ()=> openShare(moves));
+  shareCopy.addEventListener('click', async ()=>{
+    try{
+      await navigator.clipboard.writeText(shareText.value);
+      showToast('Copied!');
+    }catch(e){ showToast('Copy failed'); }
+  });
+  shareDownload.addEventListener('click', ()=>{
+    const link = document.createElement('a');
+    link.download = 'chess-arcade-share.png';
+    link.href = shareCanvas.toDataURL('image/png');
+    link.click();
+  });
+
+  // Modals open/close
+  function openModal(el){ el.style.display = 'flex'; }
+  function closeModal(el){ el.style.display = 'none'; }
+  document.querySelectorAll('[data-close]').forEach(btn=>{
+    btn.addEventListener('click', ()=> closeModal(document.querySelector(btn.getAttribute('data-close'))));
+  });
+  document.querySelectorAll('.close-x').forEach(btn=>{
+    btn.addEventListener('click', ()=> closeModal(document.querySelector(btn.getAttribute('data-close'))));
+  });
+  [leaderModal, confettiModal, shareModal, achModal].forEach(back=>{
+    back?.addEventListener('click', (e)=> { if (e.target === back) closeModal(back); });
+  });
+
+  // Gifts
+  function appendGift(text){
+    const item = document.createElement('div');
+    item.className = 'gift-item';
+    item.textContent = text;
+    giftLog.prepend(item);
+    pulse(item);
+  }
 
   // Confetti
-  function confettiBurst(count){
-    if (count === undefined) count = 60;
-    if (prefersReducedMotion) count = Math.max(10, Math.floor(count/3));
-    const pieces = ['♔','♕','♖','♗','♘','♙','♚','♛','♜','♝','♞','♟','★','🎂'];
+  function confettiBurst(count=60){
+    if (prefersReducedMotion || settings.zen) count = Math.max(10, Math.floor(count/3));
+    const userPieces = settings.confetti.pieces;
+    const name = (localStorage.getItem('bdayChessName')||'')[0];
+    const pieces = userPieces.concat(name ? [name.toUpperCase()] : []);
     for (let i=0;i<count;i++){
       const span = document.createElement('span');
       span.className = 'confetto';
@@ -1346,44 +1911,107 @@
       const dur = (3 + Math.random()*3).toFixed(2) + 's';
       const spin = (1.5 + Math.random()*2).toFixed(2) + 's';
       const rot = (360 + Math.random()*720) + 'deg';
-      const hue = Math.floor(Math.random()*360);
+      let color = '#fff';
+      if (settings.confetti.colorMode === 'theme'){
+        // use accent hue-ish
+        color = getComputedStyle(document.documentElement).getPropertyValue('--accent') || '#ffd54a';
+      } else if (settings.confetti.colorMode === 'classic'){
+        const hue = Math.floor(Math.random()*360);
+        color = `hsl(${hue}, 85%, ${60+Math.random()*20}%)`;
+      } else {
+        const hue = Math.floor(Math.random()*360);
+        color = `hsl(${hue}, 70%, 80%)`;
+      }
       span.style.left = x + 'vw';
       span.style.fontSize = (16 + Math.random()*28) + 'px';
-      span.style.color = 'hsl(' + hue + ',85%,' + (60+Math.random()*20) + '%)';
+      span.style.color = color;
       span.style.setProperty('--x', x+'vw');
       span.style.setProperty('--drift', drift);
       span.style.setProperty('--dur', dur);
       span.style.setProperty('--spin', spin);
       span.style.setProperty('--rot', rot);
       confettiLayer.appendChild(span);
-      span.addEventListener('animationend', function(){ if (span && span.parentNode) span.parentNode.removeChild(span); });
+      span.addEventListener('animationend', ()=> span.remove());
     }
   }
 
+  // Keyboard
+  document.addEventListener('keydown', (e)=>{
+    const t = e.target;
+    const isTyping = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
+    if (isTyping) return;
+
+    const key = e.key.toLowerCase();
+    if (key === 'h'){ if (hintBtn.style.display!=='none') { hintBtn.click(); e.preventDefault(); } return; }
+    if (key === 'u'){ if (undoBtn.style.display!=='none') { undoBtn.click(); e.preventDefault(); } return; }
+    if (key === 'r'){ restartBtn.click(); e.preventDefault(); return; }
+    if (key === 't'){ themeBtn.click(); e.preventDefault(); return; }
+    if (key === 'p'){ partyBtn.click(); e.preventDefault(); return; }
+  });
+
+  // Idle charm
+  let idleTimer = null;
+  function idleReset(){
+    clearTimeout(idleTimer);
+    idleClear();
+    idleTimer = setTimeout(()=> idleShow(), 30000);
+  }
+  function idleShow(){
+    if (prefersReducedMotion || settings.zen) return;
+    const icons = ['♔','♕','♖','♗','♘','♙','★'];
+    for (let i=0;i<8;i++){
+      const s = document.createElement('span');
+      s.className = 'charm';
+      s.textContent = icons[randInt(0,icons.length-1)];
+      s.style.left = randInt(0, 80) + '%';
+      s.style.top = randInt(0, 40) + 'px';
+      s.style.animationDuration = (10 + Math.random()*10)+'s';
+      idleCharm.appendChild(s);
+    }
+  }
+  function idleClear(){ idleCharm.innerHTML = ''; }
+  document.addEventListener('pointerdown', idleReset);
+  document.addEventListener('mousemove', idleReset);
+  document.addEventListener('keydown', idleReset);
+
   // Persistence
-  try{
+  function loadState(){
     const savedName = localStorage.getItem('bdayChessName') || '';
     if (savedName){ nameDisplay.textContent = savedName; nameInput.value = savedName; }
-    const savedTheme = localStorage.getItem('bdayChessTheme');
-    if (savedTheme !== null){ themeIndex = parseInt(savedTheme,10) || 0; }
-    applyTheme(themeIndex);
-    const stored = localStorage.getItem('bdayChessBestMap'); if (stored){ bestMap = JSON.parse(stored); }
-    const savedMode = localStorage.getItem('bdayChessMode');
-    if (savedMode){ mode = savedMode; }
-  }catch(e){
-    applyTheme(themeIndex);
+
+    const savedThemeIdx = localStorage.getItem('bdayChessThemeIdx');
+    if (savedThemeIdx !== null){ themeIndex = parseInt(savedThemeIdx,10) || 0; }
+    applyThemeByIndex(themeIndex);
+
+    const bm = localStorage.getItem('bdayChessBestMap'); if (bm){ bestMap = JSON.parse(bm); }
+    const lb = localStorage.getItem('bdayChessLB'); if (lb){ leaderboards = JSON.parse(lb); }
+    const ach = localStorage.getItem('bdayChessAch'); if (ach){ achievements = JSON.parse(ach); }
+
+    // Settings persisted?
+    const conf = localStorage.getItem('bdayChessConfetti');
+    if (conf){ try{ settings.confetti = JSON.parse(conf); }catch{} }
   }
+
+  // Save confetti cfg when leaving
+  window.addEventListener('beforeunload', ()=> localStorage.setItem('bdayChessConfetti', JSON.stringify(settings.confetti)));
 
   // Init
   buildBoard();
-  precomputeKnightNeighbors();
+  loadState();
   renderCatalog(currentDifficulty);
   setView('home');
-  // A little birthday sparkle on load
-  setTimeout(()=>{ confettiBurst(50); }, 300);
+  setTimeout(()=>{ confettiBurst(40); }, 300); // birthday sparkle
 
-  // Game click handlers at end (reuse)
-  function onKnightLightsHint(){ /* reserved if needed */ }
+  // Square hover pointer events are already attached in buildBoard
+
+  // Square click dispatcher already attached
+
+  // Share Row default hidden on Home
+  shareBtn.style.display = 'inline-block';
+  shareImgBtn.style.display = 'inline-block';
+
+  // Helper functions used above but defined below
+  function onSquareHover(){} // already assigned earlier
 
 })();
 </script>
